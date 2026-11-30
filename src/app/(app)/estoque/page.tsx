@@ -1,17 +1,12 @@
-import { Badge } from "@/components/ui/badge";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MovementDialog } from "@/components/estoque/movement-dialog";
 import { EstoqueSituacao } from "@/components/estoque/estoque-situacao";
+import { HistoricoMovimentacoesDialog } from "@/components/estoque/historico-movimentacoes-dialog";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelacao } from "@/lib/supabase/relations";
 import { resolverThumb } from "@/lib/produtos/imagem";
 import { getProfile } from "@/server/auth/session";
 import type { Movimentacao, ProdutoComEstoque } from "@/modules/estoque/types";
-
-function formatDateTime(value: string) {
-  return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
-}
 
 export default async function EstoquePage() {
   const [supabase, profile] = await Promise.all([createClient(), getProfile()]);
@@ -72,45 +67,17 @@ export default async function EstoquePage() {
       <PageHeader
         title="Estoque"
         description="Situação atual, estoque mínimo, validade e histórico de movimentações."
-        actions={canManage && <MovementDialog variantes={variantesList} />}
+        actions={
+          <div className="flex gap-2">
+            <HistoricoMovimentacoesDialog
+              movimentacoes={(movimentacoes as unknown as Movimentacao[]) ?? []}
+            />
+            {canManage && <MovementDialog variantes={variantesList} />}
+          </div>
+        }
       />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        <div className="lg:col-span-3">
-          <EstoqueSituacao produtos={produtosComEstoque} />
-        </div>
-
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle className="text-base">Histórico de movimentações</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {!movimentacoes || movimentacoes.length === 0 ? (
-              <p className="py-6 text-center text-sm text-muted-foreground">
-                Nenhuma movimentação registrada ainda.
-              </p>
-            ) : (
-              (movimentacoes as unknown as Movimentacao[]).map((mov) => (
-                <div key={mov.id} className="border-b border-border pb-2 text-sm last:border-0">
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-foreground">
-                      {mov.produto_variantes?.nome ?? "—"}
-                    </span>
-                    <Badge variant={mov.tipo === "entrada" ? "secondary" : "outline"}>
-                      {mov.tipo === "entrada" ? "+" : "-"}
-                      {mov.quantidade}
-                    </Badge>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {mov.motivo} — {mov.profiles?.full_name ?? "usuário"} em{" "}
-                    {formatDateTime(mov.created_at)}
-                  </p>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <EstoqueSituacao produtos={produtosComEstoque} />
     </div>
   );
 }

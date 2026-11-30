@@ -17,9 +17,11 @@ import {
 } from "@/components/ui/select";
 import { toggleProdutoAtivo } from "@/server/actions/produtos/products";
 import { resolverThumb } from "@/lib/produtos/imagem";
+import { SortableTh, toggleSort, type SortState } from "@/components/ui/sortable-th";
 import type { Categoria, Marca, ProdutoComVariantes } from "@/modules/produtos/types";
 
 const ALL = "all";
+type SortKey = "produto" | "codigo" | "custo" | "preco" | "status";
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -40,6 +42,7 @@ export function ProductsTable({
   const [search, setSearch] = useState("");
   const [categoriaFilter, setCategoriaFilter] = useState(ALL);
   const [marcaFilter, setMarcaFilter] = useState(ALL);
+  const [sort, setSort] = useState<SortState<SortKey>>(null);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -57,6 +60,27 @@ export function ProductsTable({
       return matchesTerm && matchesCategoria && matchesMarca;
     });
   }, [produtos, search, categoriaFilter, marcaFilter]);
+
+  const ordenados = useMemo(() => {
+    if (!sort) return filtered;
+    const fator = sort.dir === "asc" ? 1 : -1;
+    return [...filtered].sort((a, b) => {
+      const va = a.produto_variantes[0];
+      const vb = b.produto_variantes[0];
+      switch (sort.key) {
+        case "produto":
+          return a.nome.localeCompare(b.nome) * fator;
+        case "codigo":
+          return (va?.codigo_interno ?? "").localeCompare(vb?.codigo_interno ?? "") * fator;
+        case "custo":
+          return ((va?.custo ?? 0) - (vb?.custo ?? 0)) * fator;
+        case "preco":
+          return ((va?.preco_venda ?? 0) - (vb?.preco_venda ?? 0)) * fator;
+        case "status":
+          return (Number(a.ativo) - Number(b.ativo)) * fator;
+      }
+    });
+  }, [filtered, sort]);
 
   async function handleToggle(produto: ProdutoComVariantes) {
     try {
@@ -139,17 +163,47 @@ export function ProductsTable({
         <table className="w-full min-w-max text-sm">
           <thead className="bg-muted text-left text-xs uppercase text-muted-foreground">
             <tr>
-              <th className="px-4 py-2.5 font-medium">Produto</th>
-              <th className="px-4 py-2.5 font-medium">Código</th>
+              <SortableTh
+                label="Produto"
+                sortKey="produto"
+                sort={sort}
+                onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                className="px-4 py-2.5"
+              />
+              <SortableTh
+                label="Código"
+                sortKey="codigo"
+                sort={sort}
+                onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                className="px-4 py-2.5"
+              />
               <th className="px-4 py-2.5 font-medium">Categoria / Marca</th>
-              <th className="px-4 py-2.5 font-medium">Custo</th>
-              <th className="px-4 py-2.5 font-medium">Preço</th>
-              <th className="px-4 py-2.5 font-medium">Status</th>
+              <SortableTh
+                label="Custo"
+                sortKey="custo"
+                sort={sort}
+                onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                className="px-4 py-2.5"
+              />
+              <SortableTh
+                label="Preço"
+                sortKey="preco"
+                sort={sort}
+                onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                className="px-4 py-2.5"
+              />
+              <SortableTh
+                label="Status"
+                sortKey="status"
+                sort={sort}
+                onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                className="px-4 py-2.5"
+              />
               {canManage && <th className="px-4 py-2.5 font-medium text-right">Ações</th>}
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
-            {filtered.length === 0 ? (
+            {ordenados.length === 0 ? (
               <tr>
                 <td
                   colSpan={canManage ? 7 : 6}
@@ -159,7 +213,7 @@ export function ProductsTable({
                 </td>
               </tr>
             ) : (
-              filtered.map((produto) => {
+              ordenados.map((produto) => {
                 const variante = produto.produto_variantes[0];
                 const codigoEan = variante?.produto_codigos_barra.find((c) => c.principal)?.codigo;
                 const thumb = resolverThumb(variante, produto, produto.categorias);

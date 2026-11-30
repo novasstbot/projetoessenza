@@ -6,10 +6,12 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
+import { SortableTh, toggleSort, type SortState } from "@/components/ui/sortable-th";
 import { cn } from "@/lib/utils";
 import { DIAS_PROXIMO_DA_VALIDADE, type ProdutoComEstoque } from "@/modules/estoque/types";
 
 type Filtro = "todos" | "abaixo_minimo" | "sem_movimentacao" | "proximo_validade";
+type SortKey = "produto" | "atual" | "minimo" | "validade";
 
 function formatDate(value: string) {
   return new Date(value + "T00:00:00").toLocaleDateString("pt-BR");
@@ -19,6 +21,7 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
   const [filtro, setFiltro] = useState<Filtro>("todos");
   const [busca, setBusca] = useState("");
   const [validadeRange, setValidadeRange] = useState<DateRange>(null);
+  const [sort, setSort] = useState<SortState<SortKey>>(null);
 
   const hoje = new Date().toISOString().slice(0, 10);
   const limiteValidade = new Date();
@@ -62,6 +65,23 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
     }
     return true;
   });
+
+  const ordenados = useMemo(() => {
+    if (!sort) return filtrados;
+    const fator = sort.dir === "asc" ? 1 : -1;
+    return [...filtrados].sort((a, b) => {
+      switch (sort.key) {
+        case "produto":
+          return a.nome.localeCompare(b.nome) * fator;
+        case "atual":
+          return (a.quantidade_atual - b.quantidade_atual) * fator;
+        case "minimo":
+          return (a.estoque_minimo - b.estoque_minimo) * fator;
+        case "validade":
+          return ((a.validade ?? "") < (b.validade ?? "") ? -1 : (a.validade ?? "") > (b.validade ?? "") ? 1 : 0) * fator;
+      }
+    });
+  }, [filtrados, sort]);
 
   function toggle(f: Filtro) {
     setFiltro((prev) => (prev === f ? "todos" : f));
@@ -157,22 +177,46 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
             <table className="w-full table-fixed text-sm">
               <thead className="bg-muted text-left text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="w-[38%] px-4 py-2.5 font-medium">Produto</th>
-                  <th className="w-[11%] px-4 py-2.5 font-medium">Atual</th>
-                  <th className="w-[11%] px-4 py-2.5 font-medium">Mínimo</th>
-                  <th className="w-[14%] px-4 py-2.5 font-medium">Validade</th>
+                  <SortableTh
+                    label="Produto"
+                    sortKey="produto"
+                    sort={sort}
+                    onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                    className="w-[38%] px-4 py-2.5"
+                  />
+                  <SortableTh
+                    label="Atual"
+                    sortKey="atual"
+                    sort={sort}
+                    onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                    className="w-[11%] px-4 py-2.5"
+                  />
+                  <SortableTh
+                    label="Mínimo"
+                    sortKey="minimo"
+                    sort={sort}
+                    onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                    className="w-[11%] px-4 py-2.5"
+                  />
+                  <SortableTh
+                    label="Validade"
+                    sortKey="validade"
+                    sort={sort}
+                    onSort={(key) => setSort((prev) => toggleSort(prev, key))}
+                    className="w-[14%] px-4 py-2.5"
+                  />
                   <th className="w-[26%] px-4 py-2.5 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filtrados.length === 0 ? (
+                {ordenados.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="px-4 py-10 text-center text-muted-foreground">
                       Nenhum produto encontrado.
                     </td>
                   </tr>
                 ) : (
-                  filtrados.map((produto) => (
+                  ordenados.map((produto) => (
                     <tr key={produto.id}>
                       <td className="px-4 py-2.5 font-medium text-foreground">
                         <div className="flex items-center gap-2">

@@ -12,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { AutorizacaoDescontoDialog } from "@/components/pdv/autorizacao-desconto-dialog";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -317,6 +318,7 @@ function PaymentForm({
   ]);
   const [clienteId, setClienteId] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [pedindoAutorizacao, setPedindoAutorizacao] = useState(false);
 
   const alocado = lines.reduce((sum, l) => sum + l.valor, 0);
   const restante = Math.round((total - alocado) * 100) / 100;
@@ -344,28 +346,38 @@ function PaymentForm({
     (l) => formasPagamento.find((f) => f.id === l.forma_pagamento_id)?.usa_operadora && !l.operadora_modalidade_id,
   );
 
-  async function handleFinalizar() {
+  function montarPayload(autorizacaoId?: string) {
+    return {
+      itens: items.map((i) => ({ variante_id: i.produto.id, quantidade: i.quantidade })),
+      pagamentos: lines.map((l) => ({
+        forma_pagamento_id: l.forma_pagamento_id,
+        valor: l.valor,
+        operadora_modalidade_id: l.operadora_modalidade_id,
+      })),
+      desconto,
+      clienteId: clienteId ?? undefined,
+      autorizacaoId,
+    };
+  }
+
+  async function handleFinalizar(autorizacaoId?: string) {
     if (linhaCartaoSemModalidade) {
       toast.error("Selecione a operadora/modalidade do cartão em todas as linhas de cartão.");
       return;
     }
     setSubmitting(true);
     try {
-      await finalizarVenda({
-        itens: items.map((i) => ({ variante_id: i.produto.id, quantidade: i.quantidade })),
-        pagamentos: lines.map((l) => ({
-          forma_pagamento_id: l.forma_pagamento_id,
-          valor: l.valor,
-          operadora_modalidade_id: l.operadora_modalidade_id,
-        })),
-        desconto,
-        clienteId: clienteId ?? undefined,
-      });
+      await finalizarVenda(montarPayload(autorizacaoId));
       toast.success("Venda finalizada.");
       onSuccess();
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível finalizar a venda.");
+      const message = error instanceof Error ? error.message : "Não foi possível finalizar a venda.";
+      if (message.includes("Peça autorização")) {
+        setPedindoAutorizacao(true);
+      } else {
+        toast.error(message);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -470,10 +482,19 @@ function PaymentForm({
         type="button"
         className="w-full"
         disabled={restante !== 0 || submitting || items.length === 0 || linhaCartaoSemModalidade}
-        onClick={handleFinalizar}
+        onClick={() => handleFinalizar()}
       >
         {submitting ? "Finalizando..." : "Finalizar venda"}
       </Button>
+
+      <AutorizacaoDescontoDialog
+        open={pedindoAutorizacao}
+        onOpenChange={setPedindoAutorizacao}
+        onAutorizado={(autorizacaoId) => {
+          setPedindoAutorizacao(false);
+          handleFinalizar(autorizacaoId);
+        }}
+      />
     </div>
   );
 }

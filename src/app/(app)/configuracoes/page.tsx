@@ -5,6 +5,11 @@ import { getSession, requireRole } from "@/server/auth/session";
 import { getUsuarios } from "@/server/actions/configuracoes/usuarios";
 import { getPermissoesMenuNegadas } from "@/server/actions/configuracoes/permissoes-menu";
 import { getConfiguracaoEmpresa } from "@/server/actions/configuracoes/empresa";
+import {
+  getLimiteDescontoGeral,
+  getLimitesPorVendedor,
+  getDatasEspeciais,
+} from "@/server/actions/configuracoes/limites-desconto";
 import type { ContaFinanceira, OperadoraCartao } from "@/modules/financeiro/types";
 import type { FormaPagamentoConfig } from "@/modules/pdv/types";
 
@@ -28,6 +33,9 @@ export default async function ConfiguracoesPage() {
     usuarios,
     negadas,
     empresa,
+    limiteGeral,
+    limitesVendedor,
+    datasEspeciais,
   ] = await Promise.all([
     supabase
       .from("contas_financeiras")
@@ -48,6 +56,9 @@ export default async function ConfiguracoesPage() {
     isAdmin ? getUsuarios() : Promise.resolve([]),
     isAdmin ? getPermissoesMenuNegadas() : Promise.resolve([]),
     getConfiguracaoEmpresa(),
+    isAdmin ? getLimiteDescontoGeral() : Promise.resolve(null),
+    isAdmin ? getLimitesPorVendedor() : Promise.resolve([]),
+    isAdmin ? getDatasEspeciais() : Promise.resolve([]),
   ]);
 
   const contasList = (contas as ContaFinanceira[]) ?? [];
@@ -66,6 +77,9 @@ export default async function ConfiguracoesPage() {
         negadas={negadas}
         usuarios={usuarios}
         empresa={empresa}
+        limiteGeral={limiteGeral}
+        limitesVendedor={limitesVendedor}
+        datasEspeciais={datasEspeciais}
         fullName={profile.full_name}
         email={user?.email ?? null}
         roleLabel={roleLabels[profile.role]}

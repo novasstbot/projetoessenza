@@ -11,12 +11,14 @@ import { PermissoesMenuManager } from "@/components/configuracoes/permissoes-men
 import { UsuariosManager } from "@/components/configuracoes/usuarios-manager";
 import { PerfilManager } from "@/components/configuracoes/perfil-manager";
 import { ConfiguracaoEmpresaManager } from "@/components/configuracoes/configuracao-empresa-manager";
+import { LimitesDescontoManager } from "@/components/configuracoes/limites-desconto-manager";
 import type { ContaFinanceira, OperadoraCartao } from "@/modules/financeiro/types";
 import type { FormaPagamentoConfig } from "@/modules/pdv/types";
 import type { UserRole } from "@/server/auth/session";
 import type { ConfiguracaoEmpresa } from "@/server/actions/configuracoes/empresa";
+import type { LimiteDescontoGeral, LimiteDescontoVendedor, DataEspecialDesconto } from "@/modules/descontos/types";
 
-type Categoria = "financeiro" | "permissoes" | "usuarios" | "perfil" | "geral";
+type Categoria = "financeiro" | "descontos" | "permissoes" | "usuarios" | "perfil" | "geral";
 
 function AcessoRestrito() {
   return (
@@ -40,6 +42,9 @@ export function ConfiguracoesShell({
   negadas,
   usuarios,
   empresa,
+  limiteGeral,
+  limitesVendedor,
+  datasEspeciais,
   fullName,
   email,
   roleLabel,
@@ -51,6 +56,9 @@ export function ConfiguracoesShell({
   negadas: { role: UserRole; menu_id: string }[];
   usuarios: { id: string; full_name: string | null; role: UserRole; ativo: boolean; email: string }[];
   empresa: ConfiguracaoEmpresa | null;
+  limiteGeral: LimiteDescontoGeral | null;
+  limitesVendedor: LimiteDescontoVendedor[];
+  datasEspeciais: DataEspecialDesconto[];
   fullName: string | null;
   email: string | null;
   roleLabel: string;
@@ -59,6 +67,7 @@ export function ConfiguracoesShell({
 
   const categorias: { id: Categoria; label: string }[] = [
     { id: "financeiro", label: "Financeiro" },
+    { id: "descontos", label: "Descontos" },
     { id: "permissoes", label: "Permissões" },
     { id: "usuarios", label: "Usuários" },
     { id: "perfil", label: "Perfil" },
@@ -92,6 +101,18 @@ export function ConfiguracoesShell({
             <FormasPagamentoManager formasPagamento={formasPagamento} contas={contasAtivas} />
             <OperadorasCartaoManager operadoras={operadoras} contas={contasAtivas} />
           </div>
+        ) : (
+          <AcessoRestrito />
+        ))}
+
+      {categoria === "descontos" &&
+        (isAdmin ? (
+          <LimitesDescontoManager
+            limiteGeral={limiteGeral}
+            limitesVendedor={limitesVendedor}
+            usuarios={usuarios}
+            datasEspeciais={datasEspeciais}
+          />
         ) : (
           <AcessoRestrito />
         ))}

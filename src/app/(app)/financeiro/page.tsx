@@ -3,7 +3,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { FinanceiroShell } from "@/components/financeiro/financeiro-shell";
 import { TransferenciaDialog } from "@/components/financeiro/transferencia-dialog";
-import { computeRange } from "@/components/ui/date-range-filter";
+import { computeRange } from "@/lib/date-range";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth/session";
 import { buildTotaisPorCaixa } from "@/lib/caixa/totais";

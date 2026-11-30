@@ -4,7 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { DateRangeFilter, computeRange, type DateRange } from "@/components/ui/date-range-filter";
+import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
+import { computeRange } from "@/lib/date-range";
 import {
   Select,
   SelectContent,

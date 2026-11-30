@@ -6,14 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { unwrapRelacao } from "@/lib/supabase/relations";
 import { resolverThumb } from "@/lib/produtos/imagem";
 import { getProfile } from "@/server/auth/session";
-import type { Movimentacao, ProdutoComEstoque } from "@/modules/estoque/types";
+import type { ProdutoComEstoque } from "@/modules/estoque/types";
 
 export default async function EstoquePage() {
   const [supabase, profile] = await Promise.all([createClient(), getProfile()]);
   const canManage =
     profile?.role === "admin" || profile?.role === "gerente" || profile?.role === "estoquista";
 
-  const [{ data: variantes }, { data: estoqueAtual }, { data: movimentacoes }] = await Promise.all([
+  const [{ data: variantes }, { data: estoqueAtual }] = await Promise.all([
     supabase
       .from("produto_variantes")
       .select(
@@ -23,13 +23,6 @@ export default async function EstoquePage() {
       .eq("produtos.ativo", true)
       .order("nome"),
     supabase.from("estoque_atual").select("variante_id, quantidade_atual"),
-    supabase
-      .from("movimentacoes_estoque")
-      .select(
-        "id, variante_id, tipo, quantidade, motivo, origem, created_at, produto_variantes(nome, codigo_interno), profiles(full_name)",
-      )
-      .order("created_at", { ascending: false })
-      .limit(30),
   ]);
 
   const estoquePorVariante = new Map(
@@ -69,9 +62,7 @@ export default async function EstoquePage() {
         description="Situação atual, estoque mínimo, validade e histórico de movimentações."
         actions={
           <div className="flex gap-2">
-            <HistoricoMovimentacoesDialog
-              movimentacoes={(movimentacoes as unknown as Movimentacao[]) ?? []}
-            />
+            <HistoricoMovimentacoesDialog />
             {canManage && <MovementDialog variantes={variantesList} />}
           </div>
         }

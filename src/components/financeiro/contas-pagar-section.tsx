@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
-import { DateRangeFilter, computeRange, type DateRange } from "@/components/ui/date-range-filter";
+import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
+import { computeRange } from "@/lib/date-range";
 import { ContasPagarTable } from "@/components/financeiro/contas-pagar-table";
 import { NovaContaPagarDialog } from "@/components/financeiro/nova-conta-pagar-dialog";
 import type { ContaFinanceira, ContaPagar } from "@/modules/financeiro/types";

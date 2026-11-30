@@ -21,7 +21,7 @@ export default async function NovoProdutoPage() {
         description="Cadastro rápido — cria o produto com uma única variação (a padrão)."
       />
       <Card className="sm:max-w-2xl">
-        <CardContent className="pt-6">
+        <CardContent>
           <ProductForm
             categorias={categorias ?? []}
             marcas={marcas ?? []}

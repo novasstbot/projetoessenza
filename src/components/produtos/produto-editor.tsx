@@ -89,7 +89,7 @@ function DadosGeraisForm({
   return (
     <Form {...form}>
       <Card className="max-w-2xl">
-      <CardContent className="space-y-4 pt-6">
+      <CardContent className="space-y-4">
         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="flex items-center justify-between">
           <Badge variant={produto.ativo ? "secondary" : "outline"}>

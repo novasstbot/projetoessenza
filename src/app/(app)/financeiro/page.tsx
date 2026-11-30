@@ -1,24 +1,19 @@
-import { ArrowUpCircle, ArrowDownCircle, Lock } from "lucide-react";
+import { Lock } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent } from "@/components/ui/card";
-import { ContasPagarSection } from "@/components/financeiro/contas-pagar-section";
-import { ContasReceberSection } from "@/components/financeiro/contas-receber-section";
-import { ContasFinanceirasSaldos } from "@/components/financeiro/contas-financeiras-saldos";
+import { FinanceiroShell } from "@/components/financeiro/financeiro-shell";
 import { TransferenciaDialog } from "@/components/financeiro/transferencia-dialog";
-import { RecebiveisSection } from "@/components/financeiro/recebiveis-section";
+import { computeRange } from "@/components/ui/date-range-filter";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth/session";
 import { buildTotaisPorCaixa } from "@/lib/caixa/totais";
+import { getLancamentosFinanceiros } from "@/server/actions/financeiro/lancamentos";
 import type {
   ContaFinanceira,
   ContaPagar,
   ContaReceber,
   RecebivelCartao,
 } from "@/modules/financeiro/types";
-
-function formatCurrency(value: number) {
-  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
-}
 
 export default async function FinanceiroPage() {
   const [supabase, profile] = await Promise.all([
@@ -53,6 +48,7 @@ export default async function FinanceiroPage() {
     { data: movFinanceiras },
     { data: caixaAberto },
     { data: recebiveis },
+    lancamentosIniciais,
   ] = await Promise.all([
     supabase
       .from("contas_pagar")
@@ -80,6 +76,7 @@ export default async function FinanceiroPage() {
       )
       .order("data_venda", { ascending: false })
       .limit(200),
+    getLancamentosFinanceiros(computeRange("mes")),
   ]);
 
   const pagarList = (contasPagar as unknown as ContaPagar[]) ?? [];
@@ -124,56 +121,18 @@ export default async function FinanceiroPage() {
         actions={<TransferenciaDialog contas={contasFinanceirasList} />}
       />
 
-      <div className="mb-6">
-        <ContasFinanceirasSaldos contas={contasFinanceirasList} saldos={saldosContas} />
-      </div>
-
-      <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Card>
-          <CardContent className="flex items-center gap-3 py-4">
-            <ArrowUpCircle className="size-5 shrink-0 text-destructive" />
-            <div>
-              <p className="text-xs text-muted-foreground">Total a pagar (pendente)</p>
-              <p className="text-xl font-semibold text-foreground">
-                {formatCurrency(totalPendentePagar)}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 py-4">
-            <ArrowDownCircle className="size-5 shrink-0 text-gold" />
-            <div>
-              <p className="text-xs text-muted-foreground">Total a receber (pendente)</p>
-              <p className="text-xl font-semibold text-foreground">
-                {formatCurrency(totalPendenteReceber)}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="mb-6">
-        <ContasPagarSection
-          contas={pagarList}
-          contasFinanceiras={contasFinanceirasList}
-          fornecedores={fornecedores ?? []}
-          canManage={canManage}
-        />
-      </div>
-
-      <div className="mb-6">
-        <ContasReceberSection
-          contas={receberList}
-          contasFinanceiras={contasFinanceirasList}
-          clientes={clientes ?? []}
-          canManage={canManage}
-        />
-      </div>
-
-      <RecebiveisSection
-        recebiveis={(recebiveis as unknown as RecebivelCartao[]) ?? []}
+      <FinanceiroShell
         contasFinanceiras={contasFinanceirasList}
+        saldos={saldosContas}
+        totalPendentePagar={totalPendentePagar}
+        totalPendenteReceber={totalPendenteReceber}
+        contasPagar={pagarList}
+        contasReceber={receberList}
+        fornecedores={fornecedores ?? []}
+        clientes={clientes ?? []}
+        recebiveis={(recebiveis as unknown as RecebivelCartao[]) ?? []}
+        lancamentosIniciais={lancamentosIniciais}
+        canManage={canManage}
       />
     </div>
   );

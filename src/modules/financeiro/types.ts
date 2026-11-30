@@ -205,3 +205,30 @@ export type MovimentoCaixaPeriodo = {
   valor: number;
   created_at: string;
 };
+
+export type LancamentoTipo = "pagar" | "receber" | "caixa";
+export type LancamentoOrigem = "manual" | "compra" | "cartao" | "boleto" | "caixa";
+
+export const lancamentoTipoLabels: Record<LancamentoTipo, string> = {
+  pagar: "A pagar",
+  receber: "A receber",
+  caixa: "Caixa",
+};
+
+export const lancamentoOrigemLabels: Record<LancamentoOrigem, string> = {
+  manual: "Manual",
+  compra: "Compra",
+  cartao: "Cartão",
+  boleto: "Boleto",
+  caixa: "Caixa",
+};
+
+export type LancamentoFinanceiro = {
+  id: string;
+  tipo: LancamentoTipo;
+  origem: LancamentoOrigem;
+  descricao: string;
+  data: string;
+  valor: number;
+  statusLabel: string;
+};

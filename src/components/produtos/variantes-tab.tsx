@@ -181,6 +181,14 @@ function AtributosEditor({ produtoId, variante }: { produtoId: string; variante:
   const [adding, setAdding] = useState(false);
 
   async function handleAdd() {
+    if (!atributo.trim()) {
+      toast.error("Informe o atributo (ex.: Tamanho, Cor).");
+      return;
+    }
+    if (!valor.trim()) {
+      toast.error("Informe o valor desse atributo (ex.: 100ml, Azul).");
+      return;
+    }
     setAdding(true);
     try {
       await setVarianteAtributo(variante.id, produtoId, atributo, valor);

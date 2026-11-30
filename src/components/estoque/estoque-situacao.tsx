@@ -1,9 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, PackageX, CalendarClock } from "lucide-react";
+import { AlertTriangle, PackageX, CalendarClock, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
 import { cn } from "@/lib/utils";
 import { DIAS_PROXIMO_DA_VALIDADE, type ProdutoComEstoque } from "@/modules/estoque/types";
 
@@ -15,6 +17,8 @@ function formatDate(value: string) {
 
 export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] }) {
   const [filtro, setFiltro] = useState<Filtro>("todos");
+  const [busca, setBusca] = useState("");
+  const [validadeRange, setValidadeRange] = useState<DateRange>(null);
 
   const hoje = new Date().toISOString().slice(0, 10);
   const limiteValidade = new Date();
@@ -36,7 +40,7 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
   const semMovimentacao = classificados.filter((p) => !p.tem_movimentacao);
   const proximoValidade = classificados.filter((p) => p.proximoValidade);
 
-  const filtrados =
+  const filtradosPorCard =
     filtro === "abaixo_minimo"
       ? abaixoMinimo
       : filtro === "sem_movimentacao"
@@ -44,6 +48,20 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
         : filtro === "proximo_validade"
           ? proximoValidade
           : classificados;
+
+  const termoBusca = busca.trim().toLowerCase();
+  const filtrados = filtradosPorCard.filter((p) => {
+    if (termoBusca) {
+      const alvo = `${p.produto_nome} ${p.nome} ${p.codigo_interno}`.toLowerCase();
+      if (!alvo.includes(termoBusca)) return false;
+    }
+    if (validadeRange) {
+      if (!p.validade || p.validade < validadeRange.from || p.validade > validadeRange.to) {
+        return false;
+      }
+    }
+    return true;
+  });
 
   function toggle(f: Filtro) {
     setFiltro((prev) => (prev === f ? "todos" : f));
@@ -107,26 +125,43 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
       </div>
 
       <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <CardTitle className="text-base">
-            Situação do estoque
-            {filtro !== "todos" && (
-              <span className="ml-2 text-xs font-normal text-muted-foreground">
-                (filtrado — clique no card de novo para limpar)
-              </span>
-            )}
-          </CardTitle>
+        <CardHeader className="flex flex-col gap-3">
+          <div className="flex flex-row items-center justify-between">
+            <CardTitle className="text-base">
+              Situação do estoque
+              {filtro !== "todos" && (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">
+                  (filtrado — clique no card de novo para limpar)
+                </span>
+              )}
+            </CardTitle>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-full max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={busca}
+                onChange={(e) => setBusca(e.target.value)}
+                placeholder="Pesquisar produto ou código"
+                className="pl-8"
+              />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">Validade</span>
+              <DateRangeFilter onChange={setValidadeRange} />
+            </div>
+          </div>
         </CardHeader>
         <CardContent className="p-0">
-          <div className="overflow-x-auto rounded-b-lg border-t border-border">
-            <table className="w-full min-w-max text-sm">
+          <div className="rounded-b-lg border-t border-border">
+            <table className="w-full table-fixed text-sm">
               <thead className="bg-muted text-left text-xs uppercase text-muted-foreground">
                 <tr>
-                  <th className="px-4 py-2.5 font-medium">Produto</th>
-                  <th className="px-4 py-2.5 font-medium">Atual</th>
-                  <th className="px-4 py-2.5 font-medium">Mínimo</th>
-                  <th className="px-4 py-2.5 font-medium">Validade</th>
-                  <th className="px-4 py-2.5 font-medium">Status</th>
+                  <th className="w-[38%] px-4 py-2.5 font-medium">Produto</th>
+                  <th className="w-[11%] px-4 py-2.5 font-medium">Atual</th>
+                  <th className="w-[11%] px-4 py-2.5 font-medium">Mínimo</th>
+                  <th className="w-[14%] px-4 py-2.5 font-medium">Validade</th>
+                  <th className="w-[26%] px-4 py-2.5 font-medium">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -150,14 +185,18 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
                               />
                             )}
                           </div>
-                          <span>
-                            {produto.produto_nome !== produto.nome
+                          <div className="min-w-0">
+                            <p className="truncate" title={produto.produto_nome !== produto.nome
                               ? `${produto.produto_nome} — ${produto.nome}`
-                              : produto.nome}
-                            <span className="block text-xs text-muted-foreground">
+                              : produto.nome}>
+                              {produto.produto_nome !== produto.nome
+                                ? `${produto.produto_nome} — ${produto.nome}`
+                                : produto.nome}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
                               {produto.codigo_interno}
-                            </span>
-                          </span>
+                            </p>
+                          </div>
                         </div>
                       </td>
                       <td className="px-4 py-2.5 text-foreground">{produto.quantidade_atual}</td>

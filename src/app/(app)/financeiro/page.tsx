@@ -76,7 +76,7 @@ export default async function FinanceiroPage() {
     supabase
       .from("recebiveis_cartao")
       .select(
-        "id, valor_bruto, taxa_percentual, valor_liquido, taxa_antecipacao_percentual, parcelas, data_venda, data_prevista_recebimento, data_recebimento, valor_recebido, antecipado, situacao, observacao, operadoras_cartao(nome), contas_financeiras(nome)",
+        "id, valor_bruto, taxa_percentual, valor_liquido, taxa_antecipacao_percentual, parcelas, data_venda, data_prevista_recebimento, data_recebimento, valor_recebido, antecipado, situacao, observacao, operadoras_cartao(nome, tipo), contas_financeiras(nome)",
       )
       .order("data_venda", { ascending: false })
       .limit(200),

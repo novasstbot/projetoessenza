@@ -128,8 +128,11 @@ export async function deleteVariante(varianteId: string, produtoId: string) {
 
 export async function setVarianteAtributo(varianteId: string, produtoId: string, atributo: string, valor: string) {
   await requireRole(["admin", "gerente"]);
-  if (!atributo.trim() || !valor.trim()) {
-    throw new Error("Preencha o atributo e o valor.");
+  if (!atributo.trim()) {
+    throw new Error("Informe o atributo (ex.: Tamanho, Cor).");
+  }
+  if (!valor.trim()) {
+    throw new Error("Informe o valor desse atributo (ex.: 100ml, Azul).");
   }
 
   const supabase = await createClient();

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CollapsibleCard } from "@/components/ui/collapsible-card";
-import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
+import { DateRangeFilter, computeRange, type DateRange } from "@/components/ui/date-range-filter";
 import { ContasReceberTable } from "@/components/financeiro/contas-receber-table";
 import { NovaContaReceberDialog } from "@/components/financeiro/nova-conta-receber-dialog";
 import type { ContaFinanceira, ContaReceber } from "@/modules/financeiro/types";
@@ -20,7 +20,7 @@ export function ContasReceberSection({
   clientes: ClienteOpcao[];
   canManage: boolean;
 }) {
-  const [range, setRange] = useState<DateRange>(null);
+  const [range, setRange] = useState<DateRange>(() => computeRange("mes"));
 
   const filtradas = useMemo(() => {
     if (!range) return contas;
@@ -32,8 +32,12 @@ export function ContasReceberSection({
       title={`Contas a receber (${filtradas.length})`}
       actions={canManage && <NovaContaReceberDialog clientes={clientes} />}
     >
+      <p className="mb-3 text-sm text-muted-foreground">
+        Lançamentos manuais (acordos, parcelamentos combinados) — vendas no cartão/boleto aparecem em
+        &ldquo;Recebíveis a prazo&rdquo;, abaixo.
+      </p>
       <div className="mb-4">
-        <DateRangeFilter onChange={setRange} />
+        <DateRangeFilter onChange={setRange} defaultPreset="mes" />
       </div>
       <ContasReceberTable
         contas={filtradas}

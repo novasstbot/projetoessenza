@@ -12,7 +12,7 @@ function toISO(d: Date) {
   return d.toISOString().slice(0, 10);
 }
 
-function computeRange(preset: "hoje" | "semana" | "mes"): { from: string; to: string } {
+export function computeRange(preset: "hoje" | "semana" | "mes"): { from: string; to: string } {
   const now = new Date();
   if (preset === "hoje") {
     const iso = toISO(now);
@@ -31,8 +31,14 @@ function computeRange(preset: "hoje" | "semana" | "mes"): { from: string; to: st
   return { from: toISO(primeiro), to: toISO(ultimo) };
 }
 
-export function DateRangeFilter({ onChange }: { onChange: (range: DateRange) => void }) {
-  const [preset, setPreset] = useState<Preset | null>(null);
+export function DateRangeFilter({
+  onChange,
+  defaultPreset,
+}: {
+  onChange: (range: DateRange) => void;
+  defaultPreset?: "hoje" | "semana" | "mes";
+}) {
+  const [preset, setPreset] = useState<Preset | null>(defaultPreset ?? null);
   const [customFrom, setCustomFrom] = useState("");
   const [customTo, setCustomTo] = useState("");
 

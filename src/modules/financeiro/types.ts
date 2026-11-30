@@ -116,7 +116,7 @@ export type RecebivelCartao = {
   antecipado: boolean;
   situacao: RecebivelCartaoSituacao;
   observacao: string | null;
-  operadoras_cartao: { nome: string } | null;
+  operadoras_cartao: { nome: string; tipo: "cartao" | "boleto" } | null;
   contas_financeiras: { nome: string } | null;
 };
 

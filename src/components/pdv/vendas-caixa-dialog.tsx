@@ -61,7 +61,7 @@ function VendasList({ caixaId }: { caixaId: string }) {
       <div className="mb-3 flex gap-1.5">
         <Button
           type="button"
-          variant={filtro === "todas" ? "secondary" : "ghost"}
+          variant={filtro === "todas" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setFiltro("todas")}
         >
@@ -69,7 +69,7 @@ function VendasList({ caixaId }: { caixaId: string }) {
         </Button>
         <Button
           type="button"
-          variant={filtro === "dinheiro" ? "secondary" : "ghost"}
+          variant={filtro === "dinheiro" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setFiltro("dinheiro")}
         >
@@ -77,7 +77,7 @@ function VendasList({ caixaId }: { caixaId: string }) {
         </Button>
         <Button
           type="button"
-          variant={filtro === "outras" ? "secondary" : "ghost"}
+          variant={filtro === "outras" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setFiltro("outras")}
         >

@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Form,
@@ -87,7 +88,9 @@ function DadosGeraisForm({
 
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="max-w-2xl space-y-4">
+      <Card className="max-w-2xl">
+      <CardContent className="space-y-4 pt-6">
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
         <div className="flex items-center justify-between">
           <Badge variant={produto.ativo ? "secondary" : "outline"}>
             {produto.ativo ? "Ativo" : "Inativo"}
@@ -235,19 +238,21 @@ function DadosGeraisForm({
         <Button type="submit" disabled={form.formState.isSubmitting}>
           {form.formState.isSubmitting ? "Salvando..." : "Salvar alterações"}
         </Button>
-      </form>
+        </form>
 
-      <div className="mt-6 max-w-2xl">
-        <p className="text-sm font-medium text-foreground">Imagens do produto</p>
-        <div className="mt-2">
-          <ImagemManager
-            tipo="produto"
-            entidadeId={produto.id}
-            produtoId={produto.id}
-            imagens={produto.produto_imagens}
-          />
+        <div>
+          <p className="text-sm font-medium text-foreground">Imagens do produto</p>
+          <div className="mt-2">
+            <ImagemManager
+              tipo="produto"
+              entidadeId={produto.id}
+              produtoId={produto.id}
+              imagens={produto.produto_imagens}
+            />
+          </div>
         </div>
-      </div>
+      </CardContent>
+      </Card>
     </Form>
   );
 }
@@ -277,7 +282,7 @@ export function ProdutoEditor({
       <div className="flex flex-wrap gap-1.5">
         <Button
           type="button"
-          variant={aba === "dados" ? "secondary" : "ghost"}
+          variant={aba === "dados" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setAba("dados")}
         >
@@ -285,7 +290,7 @@ export function ProdutoEditor({
         </Button>
         <Button
           type="button"
-          variant={aba === "variantes" ? "secondary" : "ghost"}
+          variant={aba === "variantes" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setAba("variantes")}
         >
@@ -293,7 +298,7 @@ export function ProdutoEditor({
         </Button>
         <Button
           type="button"
-          variant={aba === "codigos" ? "secondary" : "ghost"}
+          variant={aba === "codigos" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setAba("codigos")}
         >
@@ -301,7 +306,7 @@ export function ProdutoEditor({
         </Button>
         <Button
           type="button"
-          variant={aba === "historico" ? "secondary" : "ghost"}
+          variant={aba === "historico" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setAba("historico")}
         >

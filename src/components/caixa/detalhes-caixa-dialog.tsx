@@ -177,7 +177,7 @@ function DetalhesContent({ caixaId, canManage }: { caixaId: string; canManage: b
       <div className="flex gap-1.5">
         <Button
           type="button"
-          variant={aba === "movimentacoes" ? "secondary" : "ghost"}
+          variant={aba === "movimentacoes" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setAba("movimentacoes")}
         >
@@ -185,7 +185,7 @@ function DetalhesContent({ caixaId, canManage }: { caixaId: string; canManage: b
         </Button>
         <Button
           type="button"
-          variant={aba === "vendas" ? "secondary" : "ghost"}
+          variant={aba === "vendas" ? "secondary" : "outline"}
           size="sm"
           onClick={() => setAba("vendas")}
         >

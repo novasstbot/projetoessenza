@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Eye, EyeOff, Plus } from "lucide-react";
+import { Eye, EyeOff, Plus, Pencil, Check, X } from "lucide-react";
 import {
   Select,
   SelectContent,
@@ -105,6 +105,64 @@ function NovoUsuarioForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+function NomeUsuarioCell({ usuario }: { usuario: Usuario }) {
+  const router = useRouter();
+  const [editando, setEditando] = useState(false);
+  const [nome, setNome] = useState(usuario.full_name ?? "");
+  const [salvando, setSalvando] = useState(false);
+
+  async function handleSalvar() {
+    setSalvando(true);
+    try {
+      await atualizarUsuario(usuario.id, { role: usuario.role, ativo: usuario.ativo, fullName: nome });
+      toast.success("Nome atualizado.");
+      router.refresh();
+      setEditando(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível salvar.");
+    } finally {
+      setSalvando(false);
+    }
+  }
+
+  if (editando) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <Input
+          value={nome}
+          onChange={(e) => setNome(e.target.value)}
+          className="h-8 w-48"
+          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleSalvar())}
+        />
+        <Button type="button" variant="ghost" size="icon-sm" aria-label="Salvar nome" disabled={salvando} onClick={handleSalvar}>
+          <Check className="size-4" />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Cancelar"
+          onClick={() => {
+            setNome(usuario.full_name ?? "");
+            setEditando(false);
+          }}
+        >
+          <X className="size-4" />
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <span className="font-medium text-foreground">{usuario.full_name ?? "(sem nome)"}</span>
+      <Button type="button" variant="ghost" size="icon-sm" aria-label="Renomear" onClick={() => setEditando(true)}>
+        <Pencil className="size-3.5" />
+      </Button>
+    </div>
+  );
+}
+
 export function UsuariosManager({ usuarios }: { usuarios: Usuario[] }) {
   const router = useRouter();
   const [criando, setCriando] = useState(false);
@@ -158,9 +216,7 @@ export function UsuariosManager({ usuarios }: { usuarios: Usuario[] }) {
             >
               <div>
                 <div className="flex items-center gap-1.5">
-                  <span className="font-medium text-foreground">
-                    {usuario.full_name ?? "(sem nome)"}
-                  </span>
+                  <NomeUsuarioCell usuario={usuario} />
                   {!usuario.ativo && <Badge variant="outline">Inativo</Badge>}
                 </div>
                 <p className="text-xs text-muted-foreground">{usuario.email}</p>

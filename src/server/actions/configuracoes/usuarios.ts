@@ -68,14 +68,18 @@ export async function getUsuarios() {
 
 export async function atualizarUsuario(
   userId: string,
-  values: { role: UserRole; ativo: boolean },
+  values: { role: UserRole; ativo: boolean; fullName?: string },
 ) {
   const profile = await requireRole(["admin"]);
 
   const supabase = await createClient();
   const { error } = await supabase
     .from("profiles")
-    .update({ role: values.role, ativo: values.ativo })
+    .update({
+      role: values.role,
+      ativo: values.ativo,
+      ...(values.fullName !== undefined ? { full_name: values.fullName.trim() || null } : {}),
+    })
     .eq("id", userId);
 
   if (error) throw new Error(error.message);

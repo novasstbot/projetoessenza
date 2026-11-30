@@ -1,9 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { PackageSearch, Wallet } from "lucide-react";
+import { PackageSearch, Wallet, Search } from "lucide-react";
 import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   Select,
@@ -34,7 +35,7 @@ function dentroDoRange(dataIso: string, range: DateRange) {
   return data >= range.from && data <= range.to;
 }
 
-type Relatorio = "situacao" | "movimentacoes";
+type Relatorio = "situacao" | "movimentacoes" | "margem";
 const TODAS_ORIGENS = "todas";
 
 export function RelatorioProdutosEstoque({
@@ -54,6 +55,32 @@ export function RelatorioProdutosEstoque({
     () => produtos.reduce((sum, p) => sum + p.preco_venda * p.quantidade_atual, 0),
     [produtos],
   );
+
+  // --- Margem ---
+  const [margemOrdem, setMargemOrdem] = useState<"melhores" | "piores">("melhores");
+  const [margemBusca, setMargemBusca] = useState("");
+  const produtosComMargem = useMemo(
+    () =>
+      produtos.map((p) => ({
+        ...p,
+        margem: p.preco_venda > 0 ? ((p.preco_venda - p.custo) / p.preco_venda) * 100 : null,
+      })),
+    [produtos],
+  );
+  const margemFiltrados = useMemo(() => {
+    const termo = margemBusca.trim().toLowerCase();
+    const comMargem = produtosComMargem.filter(
+      (p): p is typeof p & { margem: number } => p.margem !== null,
+    );
+    const filtrados = termo
+      ? comMargem.filter((p) =>
+          `${p.produto_nome} ${p.nome} ${p.codigo_interno}`.toLowerCase().includes(termo),
+        )
+      : comMargem;
+    return [...filtrados].sort((a, b) =>
+      margemOrdem === "melhores" ? b.margem - a.margem : a.margem - b.margem,
+    );
+  }, [produtosComMargem, margemBusca, margemOrdem]);
 
   // --- Movimentações ---
   const [rangeMov, setRangeMov] = useState<DateRange>(null);
@@ -88,6 +115,14 @@ export function RelatorioProdutosEstoque({
           onClick={() => setRelatorio("movimentacoes")}
         >
           Movimentações
+        </Button>
+        <Button
+          type="button"
+          variant={relatorio === "margem" ? "secondary" : "outline"}
+          size="sm"
+          onClick={() => setRelatorio("margem")}
+        >
+          Margem
         </Button>
       </div>
 
@@ -212,6 +247,85 @@ export function RelatorioProdutosEstoque({
                       <td className="px-4 py-2.5 text-right font-medium text-foreground">
                         {m.tipo === "entrada" ? "+" : "-"}
                         {m.quantidade}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {relatorio === "margem" && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="relative w-full max-w-xs">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={margemBusca}
+                onChange={(e) => setMargemBusca(e.target.value)}
+                placeholder="Pesquisar produto ou código"
+                className="pl-8"
+              />
+            </div>
+            <div className="flex gap-1.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={margemOrdem === "melhores" ? "secondary" : "outline"}
+                onClick={() => setMargemOrdem("melhores")}
+              >
+                Melhores margens
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={margemOrdem === "piores" ? "secondary" : "outline"}
+                onClick={() => setMargemOrdem("piores")}
+              >
+                Piores margens
+              </Button>
+            </div>
+          </div>
+          <div className="overflow-x-auto rounded-lg border border-border">
+            <table className="w-full min-w-max text-sm">
+              <thead className="bg-muted text-left text-xs uppercase text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-2.5 font-medium">Produto</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Custo</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Valor de venda</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Margem</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {margemFiltrados.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">
+                      Nenhum produto encontrado.
+                    </td>
+                  </tr>
+                ) : (
+                  margemFiltrados.map((p) => (
+                    <tr key={p.id}>
+                      <td className="px-4 py-2.5 font-medium text-foreground">
+                        {p.produto_nome !== p.nome ? `${p.produto_nome} — ${p.nome}` : p.nome}
+                        <span className="block text-xs font-normal text-muted-foreground">
+                          {p.codigo_interno}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground">
+                        {formatCurrency(p.custo)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground">
+                        {formatCurrency(p.preco_venda)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right font-medium ${
+                          p.margem < 0 ? "text-destructive" : "text-foreground"
+                        }`}
+                      >
+                        {p.margem.toFixed(1)}%
                       </td>
                     </tr>
                   ))

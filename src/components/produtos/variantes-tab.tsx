@@ -324,10 +324,20 @@ export function VariantesTab({
                     </p>
                   </div>
                   <div className="text-right text-sm">
-                    <p className="text-muted-foreground">custo {formatCurrency(variante.custo)}</p>
+                    <p className="text-muted-foreground">Custo: {formatCurrency(variante.custo)}</p>
                     <p className="font-medium text-foreground">
-                      {formatCurrency(variante.preco_venda)}
+                      Valor de venda: {formatCurrency(variante.preco_venda)}
                     </p>
+                    {variante.preco_venda > 0 && (
+                      <p className="text-xs text-muted-foreground">
+                        Margem:{" "}
+                        {(
+                          ((variante.preco_venda - variante.custo) / variante.preco_venda) *
+                          100
+                        ).toFixed(1)}
+                        %
+                      </p>
+                    )}
                   </div>
                 </button>
 

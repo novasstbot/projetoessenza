@@ -10,6 +10,17 @@ import {
   type ProdutoFormValues,
 } from "@/modules/produtos/schemas";
 
+export async function getCodigosInternosExistentes() {
+  await requireRole(["admin", "gerente"]);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("produto_variantes").select("codigo_interno");
+
+  if (error) throw new Error(error.message);
+
+  return (data ?? []).map((v) => v.codigo_interno);
+}
+
 function tipoDoCodigo(codigo: string) {
   if (codigo.length === 13) return "ean_13";
   if (codigo.length === 8) return "ean_8";

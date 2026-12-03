@@ -25,6 +25,7 @@ import {
 } from "@/components/ui/select";
 import { createProduto } from "@/server/actions/produtos/products";
 import { createMarca } from "@/server/actions/produtos/taxonomies";
+import { SugerirCodigoInterno } from "@/components/produtos/sugerir-codigo-interno";
 import { produtoRapidoSchema, type ProdutoRapidoFormValues } from "@/modules/produtos/schemas";
 import type { Categoria, Linha, Marca } from "@/modules/produtos/types";
 
@@ -141,7 +142,10 @@ export function ProdutoRapidoForm({
             name="codigo_interno"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Código interno</FormLabel>
+                <div className="flex items-center justify-between">
+                  <FormLabel>Código interno</FormLabel>
+                  <SugerirCodigoInterno onSelect={field.onChange} />
+                </div>
                 <FormControl>
                   <Input placeholder="ESS-0001" {...field} />
                 </FormControl>
@@ -204,11 +208,11 @@ export function ProdutoRapidoForm({
                   <FormLabel>Marca</FormLabel>
                   <button
                     type="button"
-                    aria-label="Cadastrar marca"
                     onClick={() => setCriandoMarca((v) => !v)}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-xs text-foreground hover:bg-muted"
                   >
-                    <Plus className="size-3.5" />
+                    <Plus className="size-3" />
+                    Nova
                   </button>
                 </div>
                 {criandoMarca ? (

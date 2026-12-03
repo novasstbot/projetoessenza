@@ -24,6 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { BarcodeScannerButton } from "@/components/produtos/barcode-scanner-button";
+import { SugerirCodigoInterno } from "@/components/produtos/sugerir-codigo-interno";
 import { createProduto } from "@/server/actions/produtos/products";
 import { produtoRapidoSchema, type ProdutoRapidoFormValues } from "@/modules/produtos/schemas";
 import type { Categoria, Linha, Marca } from "@/modules/produtos/types";
@@ -118,7 +119,10 @@ export function ProductForm({ categorias, marcas, linhas }: ProductFormProps) {
             name="codigo_interno"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Código interno</FormLabel>
+                <div className="flex items-center justify-between">
+                  <FormLabel>Código interno</FormLabel>
+                  <SugerirCodigoInterno onSelect={field.onChange} />
+                </div>
                 <FormControl>
                   <Input
                     placeholder="ESS-0001"

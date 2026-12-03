@@ -1,6 +1,8 @@
 import { PageHeader } from "@/components/layout/page-header";
 import { ProductsTable } from "@/components/produtos/products-table";
 import { TaxonomyManager } from "@/components/produtos/taxonomy-manager";
+import { ExportarProdutosButton } from "@/components/produtos/exportar-produtos-button";
+import { ImportarPrecosDialog } from "@/components/produtos/importar-precos-dialog";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/server/auth/session";
 import type { ProdutoComVariantes } from "@/modules/produtos/types";
@@ -29,11 +31,15 @@ export default async function ProdutosPage() {
         description="Cadastro de produtos, variações, códigos de barras e estoque mínimo."
         actions={
           canManage && (
-            <TaxonomyManager
-              categorias={categorias ?? []}
-              marcas={marcas ?? []}
-              linhas={linhas ?? []}
-            />
+            <div className="flex items-center gap-2">
+              <ExportarProdutosButton />
+              <ImportarPrecosDialog />
+              <TaxonomyManager
+                categorias={categorias ?? []}
+                marcas={marcas ?? []}
+                linhas={linhas ?? []}
+              />
+            </div>
           )
         }
       />

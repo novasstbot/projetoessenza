@@ -1,0 +1,117 @@
+"use client";
+
+import { useState } from "react";
+import { toast } from "sonner";
+import { Upload } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { importarPrecosCsv } from "@/server/actions/produtos/exportacao";
+import type { ResultadoImportacaoPrecos } from "@/modules/produtos/types";
+
+export function ImportarPrecosDialog() {
+  const [open, setOpen] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [resultado, setResultado] = useState<ResultadoImportacaoPrecos | null>(null);
+
+  async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setEnviando(true);
+    setResultado(null);
+    try {
+      const formData = new FormData();
+      formData.set("file", file);
+      const dados = await importarPrecosCsv(formData);
+      setResultado(dados);
+      if (dados.atualizados > 0) {
+        toast.success(`${dados.atualizados} produto(s) com preço atualizado.`);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível ler o arquivo.");
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  function handleOpenChange(novoOpen: boolean) {
+    setOpen(novoOpen);
+    if (!novoOpen) setResultado(null);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger
+        render={
+          <Button variant="outline" size="sm">
+            <Upload className="size-4" />
+            Importar preços
+          </Button>
+        }
+      />
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Importar preços (CSV)</DialogTitle>
+        </DialogHeader>
+
+        <div className="space-y-4">
+          <p className="text-sm text-muted-foreground">
+            Use o mesmo arquivo exportado em &quot;Exportar CSV&quot;, com a coluna{" "}
+            <span className="font-medium text-foreground">preco_venda</span> alterada. O produto é
+            encontrado pelo <span className="font-medium text-foreground">codigo_interno</span> —
+            linhas sem preço são ignoradas. Só o preço de venda é atualizado; categoria, marca e
+            código de barras do arquivo não são alterados.
+          </p>
+
+          <label className="flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground hover:bg-muted/50">
+            {enviando ? "Processando..." : "Clique para selecionar o arquivo .csv"}
+            <input
+              type="file"
+              accept=".csv"
+              className="hidden"
+              disabled={enviando}
+              onChange={handleFile}
+            />
+          </label>
+
+          {resultado && (
+            <div className="space-y-2 rounded-lg border border-border p-3 text-sm">
+              <p className="text-foreground">
+                {resultado.atualizados} produto(s) atualizado(s).
+              </p>
+              {resultado.naoEncontrados.length > 0 && (
+                <div>
+                  <p className="text-xs text-muted-foreground">
+                    Código interno não encontrado ({resultado.naoEncontrados.length}):
+                  </p>
+                  <p className="text-xs text-destructive">
+                    {resultado.naoEncontrados.join(", ")}
+                  </p>
+                </div>
+              )}
+              {resultado.erros.length > 0 && (
+                <div>
+                  <p className="text-xs text-muted-foreground">Erros:</p>
+                  <ul className="space-y-0.5 text-xs text-destructive">
+                    {resultado.erros.map((erro, i) => (
+                      <li key={i}>
+                        {erro.codigo_interno}: {erro.mensagem}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}

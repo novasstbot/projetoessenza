@@ -1,5 +1,10 @@
 "use server";
 
+// Precisa ser importado antes de "pdf-parse" — sem isso, dá
+// "DOMMatrix is not defined" rodando em ambiente de servidor (Next.js/
+// Node), já que o parser de PDF depende de um canvas pra algumas
+// operações internas mesmo só extraindo texto.
+import { CanvasFactory } from "pdf-parse/worker";
 import { PDFParse } from "pdf-parse";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelacao } from "@/lib/supabase/relations";
@@ -26,7 +31,7 @@ export async function extrairDadosImportacao(formData: FormData): Promise<Compra
   if (nome.endsWith(".xml")) {
     texto = buffer.toString("utf-8");
   } else if (nome.endsWith(".pdf")) {
-    const parser = new PDFParse({ data: buffer });
+    const parser = new PDFParse({ data: buffer, CanvasFactory });
     try {
       const resultado = await parser.getText();
       texto = resultado.text;

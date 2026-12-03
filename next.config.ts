@@ -15,6 +15,9 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "12mb",
     },
   },
+  // pdf-parse (leitura de PDF na importação de compra) precisa disso em
+  // ambiente de servidor — sem isso, dá "DOMMatrix is not defined".
+  serverExternalPackages: ["pdf-parse", "@napi-rs/canvas"],
 };
 
 export default nextConfig;

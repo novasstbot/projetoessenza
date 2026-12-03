@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Search, Trash2, ShoppingBag } from "lucide-react";
+import { Plus, Search, Trash2, ShoppingBag, AlertTriangle, ArrowLeft } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -27,7 +27,14 @@ import { criarCompra } from "@/server/actions/compras/compras";
 import type { ProdutoCompra, ContaCompra } from "@/modules/compras/types";
 import type { Fornecedor } from "@/modules/fornecedores/types";
 
-type Item = { produto: ProdutoCompra; quantidade: number; custo_unitario: number };
+type Item = {
+  produto: ProdutoCompra;
+  quantidade: number;
+  custo_unitario: number;
+  precoVendaDefinido?: number;
+};
+
+type Reajuste = { usarSugestao: boolean; precoSugerido: number };
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -37,11 +44,13 @@ function NovaCompraForm({
   fornecedores,
   produtos,
   contas,
+  margemPadrao,
   onSuccess,
 }: {
   fornecedores: Fornecedor[];
   produtos: ProdutoCompra[];
   contas: ContaCompra[];
+  margemPadrao: number;
   onSuccess: () => void;
 }) {
   const router = useRouter();
@@ -55,6 +64,10 @@ function NovaCompraForm({
   const [items, setItems] = useState<Item[]>([]);
   const [term, setTerm] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // Sem Dialog aninhado: a tela de reajuste de preço troca o conteúdo do
+  // mesmo diálogo em vez de abrir outro por cima.
+  const [subView, setSubView] = useState<"form" | "reajuste">("form");
+  const [reajustes, setReajustes] = useState<Record<string, Reajuste>>({});
 
   const matches = useMemo(() => {
     const t = term.trim().toLowerCase();
@@ -90,6 +103,41 @@ function NovaCompraForm({
   const totalItens = items.reduce((sum, i) => sum + i.quantidade * i.custo_unitario, 0);
   const total = totalItens + valorFrete;
 
+  // Só conta como "alteração" quando o produto já tinha custo > 0 — produto
+  // novo (primeira compra) segue a regra padrão de margem, sem alerta.
+  const itensAlterados = items.filter(
+    (i) => i.produto.custo > 0 && i.custo_unitario !== i.produto.custo,
+  );
+
+  function abrirReajuste() {
+    setReajustes((prev) => {
+      const next = { ...prev };
+      for (const item of itensAlterados) {
+        if (next[item.produto.id]) continue;
+        next[item.produto.id] = {
+          usarSugestao: true,
+          precoSugerido: Math.round(item.custo_unitario * (1 + margemPadrao / 100) * 100) / 100,
+        };
+      }
+      return next;
+    });
+    setSubView("reajuste");
+  }
+
+  function aplicarReajustes() {
+    setItems((prev) =>
+      prev.map((item) => {
+        const decisao = reajustes[item.produto.id];
+        if (!decisao) return item;
+        return {
+          ...item,
+          precoVendaDefinido: decisao.usarSugestao ? decisao.precoSugerido : item.produto.preco_venda,
+        };
+      }),
+    );
+    setSubView("form");
+  }
+
   async function handleSubmit() {
     if (!fornecedorId) {
       toast.error("Selecione um fornecedor.");
@@ -122,6 +170,7 @@ function NovaCompraForm({
           variante_id: i.produto.id,
           quantidade: i.quantidade,
           custo_unitario: i.custo_unitario,
+          preco_venda_definido: i.precoVendaDefinido,
         })),
       });
       toast.success("Compra registrada como rascunho.");
@@ -132,6 +181,80 @@ function NovaCompraForm({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (subView === "reajuste") {
+    return (
+      <div className="space-y-4">
+        <Button type="button" variant="ghost" size="sm" className="-ml-2 gap-1.5" onClick={() => setSubView("form")}>
+          <ArrowLeft className="size-3.5" />
+          Voltar
+        </Button>
+        <div className="divide-y divide-border rounded-lg border border-border">
+          {itensAlterados.map((item) => {
+            const decisao = reajustes[item.produto.id];
+            if (!decisao) return null;
+            return (
+              <div key={item.produto.id} className="space-y-2 p-3">
+                <p className="text-sm font-medium text-foreground">{item.produto.nome}</p>
+                <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                  <span>
+                    Custo: {formatCurrency(item.produto.custo)} → {formatCurrency(item.custo_unitario)}
+                  </span>
+                  <span>Preço atual: {formatCurrency(item.produto.preco_venda)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={decisao.usarSugestao ? "default" : "outline"}
+                      onClick={() =>
+                        setReajustes((prev) => ({
+                          ...prev,
+                          [item.produto.id]: { ...decisao, usarSugestao: true },
+                        }))
+                      }
+                    >
+                      Usar sugestão
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={!decisao.usarSugestao ? "default" : "outline"}
+                      onClick={() =>
+                        setReajustes((prev) => ({
+                          ...prev,
+                          [item.produto.id]: { ...decisao, usarSugestao: false },
+                        }))
+                      }
+                    >
+                      Manter preço atual
+                    </Button>
+                  </div>
+                  {decisao.usarSugestao && (
+                    <div className="w-28">
+                      <CurrencyInput
+                        value={decisao.precoSugerido}
+                        onChange={(v) =>
+                          setReajustes((prev) => ({
+                            ...prev,
+                            [item.produto.id]: { ...decisao, precoSugerido: v },
+                          }))
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <Button onClick={aplicarReajustes} className="w-full">
+          Aplicar
+        </Button>
+      </div>
+    );
   }
 
   return (
@@ -299,6 +422,18 @@ function NovaCompraForm({
         <Input value={observacao} onChange={(e) => setObservacao(e.target.value)} />
       </div>
 
+      {itensAlterados.length > 0 && (
+        <button
+          type="button"
+          onClick={abrirReajuste}
+          className="flex w-full items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-left text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-400"
+        >
+          <AlertTriangle className="size-3.5 shrink-0" />
+          {itensAlterados.length} produto{itensAlterados.length > 1 ? "s" : ""} com custo alterado —{" "}
+          <span className="underline">ver produtos com alteração</span>
+        </button>
+      )}
+
       <div className="space-y-1 border-t border-border pt-3 text-sm">
         <div className="flex items-center justify-between text-muted-foreground">
           <span>Produtos</span>
@@ -327,10 +462,12 @@ export function NovaCompraDialog({
   fornecedores,
   produtos,
   contas,
+  margemPadrao,
 }: {
   fornecedores: Fornecedor[];
   produtos: ProdutoCompra[];
   contas: ContaCompra[];
+  margemPadrao: number;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -356,6 +493,7 @@ export function NovaCompraDialog({
             fornecedores={fornecedores}
             produtos={produtos}
             contas={contas}
+            margemPadrao={margemPadrao}
             onSuccess={() => setOpen(false)}
           />
         )}

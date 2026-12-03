@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Upload, FileUp, Plus, AlertTriangle } from "lucide-react";
+import { Upload, FileUp, Plus, AlertTriangle, ArrowLeft } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -48,7 +48,10 @@ type LinhaConferencia = {
   varianteId: string;
   quantidade: number;
   custoUnitario: number;
+  precoVendaDefinido?: number;
 };
+
+type Reajuste = { usarSugestao: boolean; precoSugerido: number };
 
 function UploadStep({ onExtraido }: { onExtraido: (dados: CompraImportada) => void }) {
   const [enviando, setEnviando] = useState(false);
@@ -102,6 +105,7 @@ function ConferenciaStep({
   marcas,
   linhasTaxonomia,
   contas,
+  margemPadrao,
   onDone,
 }: {
   dados: CompraImportada;
@@ -111,6 +115,7 @@ function ConferenciaStep({
   marcas: Marca[];
   linhasTaxonomia: Linha[];
   contas: ContaCompra[];
+  margemPadrao: number;
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -126,7 +131,10 @@ function ConferenciaStep({
   // pai, já que o conteúdo do filho é portalizado separadamente) — então
   // o cadastro rápido de fornecedor/produto troca o conteúdo do MESMO
   // diálogo em vez de empilhar outro.
-  const [subView, setSubView] = useState<"conferencia" | "fornecedor" | "produto">("conferencia");
+  const [subView, setSubView] = useState<"conferencia" | "fornecedor" | "produto" | "reajuste">(
+    "conferencia",
+  );
+  const [reajustes, setReajustes] = useState<Record<number, Reajuste>>({});
 
   const [linhas, setLinhas] = useState<LinhaConferencia[]>(() =>
     dados.itens.map((item) => ({
@@ -195,6 +203,42 @@ function ConferenciaStep({
   const totalItens = linhas.reduce((sum, l) => sum + l.quantidade * l.custoUnitario, 0);
   const total = totalItens + valorFrete;
 
+  // Só conta como "alteração" quando o produto já tinha custo > 0 — produto
+  // novo (primeira compra) segue a regra padrão de margem, sem alerta.
+  const itensAlterados = linhas
+    .map((linha, index) => ({ linha, index, produto: produtosLista.find((p) => p.id === linha.varianteId) }))
+    .filter(({ produto, linha }) => produto && produto.custo > 0 && linha.custoUnitario !== produto.custo);
+
+  function abrirReajuste() {
+    setReajustes((prev) => {
+      const next = { ...prev };
+      for (const { index, linha } of itensAlterados) {
+        if (next[index]) continue;
+        next[index] = {
+          usarSugestao: true,
+          precoSugerido: Math.round(linha.custoUnitario * (1 + margemPadrao / 100) * 100) / 100,
+        };
+      }
+      return next;
+    });
+    setSubView("reajuste");
+  }
+
+  function aplicarReajustes() {
+    setLinhas((prev) =>
+      prev.map((linha, index) => {
+        const decisao = reajustes[index];
+        if (!decisao) return linha;
+        const produto = produtosLista.find((p) => p.id === linha.varianteId);
+        return {
+          ...linha,
+          precoVendaDefinido: decisao.usarSugestao ? decisao.precoSugerido : produto?.preco_venda,
+        };
+      }),
+    );
+    setSubView("conferencia");
+  }
+
   async function handleConfirmar() {
     if (!fornecedorId) {
       toast.error("Selecione o fornecedor.");
@@ -233,6 +277,7 @@ function ConferenciaStep({
           variante_id: l.varianteId,
           quantidade: l.quantidade,
           custo_unitario: l.custoUnitario,
+          preco_venda_definido: l.precoVendaDefinido,
         })),
       });
       toast.success("Compra importada como rascunho.");
@@ -243,6 +288,79 @@ function ConferenciaStep({
     } finally {
       setSubmitting(false);
     }
+  }
+
+  if (subView === "reajuste") {
+    return (
+      <div className="space-y-4">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="-ml-2 gap-1.5"
+          onClick={() => setSubView("conferencia")}
+        >
+          <ArrowLeft className="size-3.5" />
+          Voltar
+        </Button>
+        <div className="divide-y divide-border rounded-lg border border-border">
+          {itensAlterados.map(({ linha, index, produto }) => {
+            const decisao = reajustes[index];
+            if (!decisao || !produto) return null;
+            return (
+              <div key={index} className="space-y-2 p-3">
+                <p className="text-sm font-medium text-foreground">
+                  {produto.produto_nome} — {produto.nome}
+                </p>
+                <div className="flex items-center gap-4 text-xs text-muted-foreground">
+                  <span>
+                    Custo: {formatCurrency(produto.custo)} → {formatCurrency(linha.custoUnitario)}
+                  </span>
+                  <span>Preço atual: {formatCurrency(produto.preco_venda)}</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="flex gap-1">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={decisao.usarSugestao ? "default" : "outline"}
+                      onClick={() =>
+                        setReajustes((prev) => ({ ...prev, [index]: { ...decisao, usarSugestao: true } }))
+                      }
+                    >
+                      Usar sugestão
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={!decisao.usarSugestao ? "default" : "outline"}
+                      onClick={() =>
+                        setReajustes((prev) => ({ ...prev, [index]: { ...decisao, usarSugestao: false } }))
+                      }
+                    >
+                      Manter preço atual
+                    </Button>
+                  </div>
+                  {decisao.usarSugestao && (
+                    <div className="w-28">
+                      <CurrencyInput
+                        value={decisao.precoSugerido}
+                        onChange={(v) =>
+                          setReajustes((prev) => ({ ...prev, [index]: { ...decisao, precoSugerido: v } }))
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <Button onClick={aplicarReajustes} className="w-full">
+          Aplicar
+        </Button>
+      </div>
+    );
   }
 
   if (subView === "fornecedor") {
@@ -276,7 +394,7 @@ function ConferenciaStep({
         onCreated={(varianteId, nome, codigoInterno, custo) => {
           setProdutosLista((prev) => [
             ...prev,
-            { id: varianteId, nome, produto_nome: nome, codigo_interno: codigoInterno, custo },
+            { id: varianteId, nome, produto_nome: nome, codigo_interno: codigoInterno, custo, preco_venda: 0 },
           ]);
           updateLinha(produtoRapidoIndex, { varianteId });
           setProdutoRapidoIndex(null);
@@ -473,6 +591,18 @@ function ConferenciaStep({
         />
       </div>
 
+      {itensAlterados.length > 0 && (
+        <button
+          type="button"
+          onClick={abrirReajuste}
+          className="flex w-full items-center gap-1.5 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-left text-xs text-amber-700 hover:bg-amber-500/15 dark:text-amber-400"
+        >
+          <AlertTriangle className="size-3.5 shrink-0" />
+          {itensAlterados.length} produto{itensAlterados.length > 1 ? "s" : ""} com custo alterado —{" "}
+          <span className="underline">ver produtos com alteração</span>
+        </button>
+      )}
+
       <div className="space-y-1 border-t border-border pt-3 text-sm">
         <div className="flex items-center justify-between text-muted-foreground">
           <span>Produtos</span>
@@ -504,6 +634,7 @@ export function ImportarCompraDialog({
   marcas,
   linhas,
   contas,
+  margemPadrao,
 }: {
   fornecedores: Fornecedor[];
   produtos: ProdutoCompra[];
@@ -511,6 +642,7 @@ export function ImportarCompraDialog({
   marcas: Marca[];
   linhas: Linha[];
   contas: ContaCompra[];
+  margemPadrao: number;
 }) {
   const [open, setOpen] = useState(false);
   const [dados, setDados] = useState<CompraImportada | null>(null);
@@ -546,6 +678,7 @@ export function ImportarCompraDialog({
             marcas={marcas}
             linhasTaxonomia={linhas}
             contas={contas}
+            margemPadrao={margemPadrao}
             onDone={() => handleOpenChange(false)}
           />
         ) : (

@@ -20,6 +20,7 @@ export default async function ComprasPage() {
     { data: marcas },
     { data: linhas },
     { data: contas },
+    { data: configEmpresa },
   ] = await Promise.all([
     supabase
       .from("compras")
@@ -30,7 +31,7 @@ export default async function ComprasPage() {
     supabase.from("fornecedores").select("id, nome, cnpj_cpf, telefone, email, ativo").eq("ativo", true).order("nome"),
     supabase
       .from("produto_variantes")
-      .select("id, nome, codigo_interno, custo, produtos!inner(nome, ativo)")
+      .select("id, nome, codigo_interno, custo, preco_venda, produtos!inner(nome, ativo)")
       .eq("ativo", true)
       .eq("produtos.ativo", true)
       .order("nome"),
@@ -38,7 +39,10 @@ export default async function ComprasPage() {
     supabase.from("marcas").select("id, nome").order("nome"),
     supabase.from("produto_linhas").select("id, nome").order("nome"),
     supabase.from("contas_financeiras").select("id, nome").eq("ativo", true).order("nome"),
+    supabase.from("configuracoes_empresa").select("margem_padrao_preco_venda").limit(1).maybeSingle(),
   ]);
+
+  const margemPadrao = configEmpresa?.margem_padrao_preco_venda ?? 150;
 
   const produtosCompra = (produtos ?? []).map((v) => ({
     id: v.id,
@@ -46,6 +50,7 @@ export default async function ComprasPage() {
     produto_nome: unwrapRelacao(v.produtos)?.nome ?? "—",
     codigo_interno: v.codigo_interno,
     custo: v.custo,
+    preco_venda: v.preco_venda,
   }));
 
   return (
@@ -63,11 +68,13 @@ export default async function ComprasPage() {
                 marcas={marcas ?? []}
                 linhas={linhas ?? []}
                 contas={contas ?? []}
+                margemPadrao={margemPadrao}
               />
               <NovaCompraDialog
                 fornecedores={fornecedores ?? []}
                 produtos={produtosCompra}
                 contas={contas ?? []}
+                margemPadrao={margemPadrao}
               />
             </div>
           )

@@ -53,13 +53,31 @@ export async function updateVariante(varianteId: string, produtoId: string, valu
   const supabase = await createClient();
   const { error } = await supabase
     .from("produto_variantes")
-    .update(normalizeVariante(parsed))
+    .update({
+      nome: parsed.nome,
+      codigo_interno: parsed.codigo_interno,
+      estoque_minimo: parsed.estoque_minimo,
+      validade: parsed.validade || null,
+    })
     .eq("id", varianteId);
 
   if (error) {
     throw new Error(
       error.code === "23505" ? "Já existe uma variação com esse código interno." : error.message,
     );
+  }
+
+  // custo/preco_venda passam pela função SQL pra também corrigir o lote
+  // ativo — se não, uma correção manual seria apagada na próxima vez que
+  // o lote esgotar e sincronizar_preco_custo_vigente rodar de novo.
+  const { error: precoError } = await supabase.rpc("ajustar_preco_vigente", {
+    p_variante_id: varianteId,
+    p_custo: parsed.custo,
+    p_preco_venda: parsed.preco_venda,
+  });
+
+  if (precoError) {
+    throw new Error(precoError.message);
   }
 
   await supabase.from("audit_logs").insert({

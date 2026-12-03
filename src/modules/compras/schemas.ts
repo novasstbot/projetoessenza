@@ -15,6 +15,7 @@ export const novaCompraSchema = z
           variante_id: z.string().uuid(),
           quantidade: z.number().int().positive(),
           custo_unitario: z.number().min(0),
+          preco_venda_definido: z.number().min(0).optional(),
         }),
       )
       .min(1, "Adicione ao menos um item"),

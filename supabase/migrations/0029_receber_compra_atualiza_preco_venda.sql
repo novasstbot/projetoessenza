@@ -1,8 +1,14 @@
 -- Ao receber uma compra, além de atualizar o custo da variação (já fazia
--- isso), agora também recalcula o preço de venda como custo x 2,5 (margem
--- padrão de 150%). Cobre o caso de produtos cadastrados só com código
--- interno/categoria/marca, sem custo/preço ainda definidos — o preço real
--- só existe a partir da primeira compra recebida.
+-- isso), agora também calcula um preço de venda padrão quando a variação
+-- ainda não tem preço nenhum definido (preco_venda = 0) — caso de produtos
+-- cadastrados só com código interno/categoria/marca antes da primeira
+-- compra. Produtos que já têm preço definido (por essa mesma regra ou
+-- editado manualmente) nunca são sobrescritos por uma compra seguinte.
+-- A margem usada vem de configuracoes_empresa.margem_padrao_preco_venda
+-- (percentual configurável em Configurações > Geral).
+alter table public.configuracoes_empresa
+  add column margem_padrao_preco_venda numeric not null default 150;
+
 create or replace function public.receber_compra(p_compra_id uuid)
 returns void
 language plpgsql
@@ -19,6 +25,7 @@ declare
   v_valor_parcela numeric;
   v_resto numeric;
   v_i integer;
+  v_margem numeric;
 begin
   if v_user_id is null or public.current_user_role() not in ('admin', 'gerente', 'estoquista') then
     raise exception 'Sem permissão para receber compras';
@@ -39,6 +46,10 @@ begin
   select nome into v_fornecedor_nome from public.fornecedores where id = v_compra.fornecedor_id;
   v_descricao := 'Compra de ' || coalesce(v_fornecedor_nome, 'fornecedor');
 
+  select coalesce(margem_padrao_preco_venda, 150) into v_margem
+    from public.configuracoes_empresa limit 1;
+  v_margem := coalesce(v_margem, 150);
+
   for v_item in
     select variante_id, quantidade, custo_unitario, subtotal
       from public.itens_compra where compra_id = p_compra_id
@@ -48,7 +59,10 @@ begin
 
     update public.produto_variantes
     set custo = v_item.custo_unitario,
-        preco_venda = round(v_item.custo_unitario * 2.5, 2)
+        preco_venda = case
+          when preco_venda = 0 then round(v_item.custo_unitario * (1 + v_margem / 100), 2)
+          else preco_venda
+        end
     where id = v_item.variante_id;
 
     v_total := v_total + v_item.subtotal;

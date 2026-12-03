@@ -25,13 +25,26 @@ export function ConfiguracaoEmpresaManager({ empresa }: { empresa: ConfiguracaoE
   const [endereco, setEndereco] = useState(empresa.endereco ?? "");
   const [telefone, setTelefone] = useState(empresa.telefone ?? "");
   const [email, setEmail] = useState(empresa.email ?? "");
+  const [margem, setMargem] = useState(String(empresa.margem_padrao_preco_venda));
   const [submitting, setSubmitting] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
 
   async function handleSalvar() {
+    const margemNumero = Number(margem.replace(",", "."));
+    if (Number.isNaN(margemNumero)) {
+      toast.error("Margem inválida.");
+      return;
+    }
     setSubmitting(true);
     try {
-      await updateConfiguracaoEmpresa(empresa.id, { nome, cnpj, endereco, telefone, email });
+      await updateConfiguracaoEmpresa(empresa.id, {
+        nome,
+        cnpj,
+        endereco,
+        telefone,
+        email,
+        margemPadraoPrecoVenda: margemNumero,
+      });
       toast.success("Dados da empresa atualizados.");
       router.refresh();
     } catch (error) {
@@ -123,6 +136,20 @@ export function ConfiguracaoEmpresaManager({ empresa }: { empresa: ConfiguracaoE
             <Label>E-mail</Label>
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
+        </div>
+
+        <div className="max-w-xs space-y-1.5">
+          <Label>Margem padrão de preço de venda (%)</Label>
+          <Input
+            inputMode="decimal"
+            value={margem}
+            onChange={(e) => setMargem(e.target.value)}
+          />
+          <p className="text-xs text-muted-foreground">
+            Usada só pra sugerir o preço de venda (custo + essa margem) quando um produto é
+            recebido numa compra e ainda não tem preço nenhum definido. Produtos com preço já
+            definido nunca são alterados por isso.
+          </p>
         </div>
 
         <Button type="button" size="sm" disabled={submitting} onClick={handleSalvar}>

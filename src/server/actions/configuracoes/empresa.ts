@@ -14,7 +14,11 @@ export type ConfiguracaoEmpresa = {
   email: string | null;
   logo_thumb: string | null;
   logo_medio: string | null;
+  margem_padrao_preco_venda: number;
 };
+
+const COLUNAS =
+  "id, nome, cnpj, endereco, telefone, email, logo_thumb, logo_medio, margem_padrao_preco_venda";
 
 // Tabela pensada pra ter no máximo 1 linha — cria vazia na primeira
 // leitura se ainda não existir nenhuma (evita o app ter que saber se é
@@ -23,7 +27,7 @@ export async function getConfiguracaoEmpresa(): Promise<ConfiguracaoEmpresa> {
   const supabase = await createClient();
   const { data: existente } = await supabase
     .from("configuracoes_empresa")
-    .select("id, nome, cnpj, endereco, telefone, email, logo_thumb, logo_medio")
+    .select(COLUNAS)
     .limit(1)
     .maybeSingle();
 
@@ -32,7 +36,7 @@ export async function getConfiguracaoEmpresa(): Promise<ConfiguracaoEmpresa> {
   const { data: nova, error } = await supabase
     .from("configuracoes_empresa")
     .insert({})
-    .select("id, nome, cnpj, endereco, telefone, email, logo_thumb, logo_medio")
+    .select(COLUNAS)
     .single();
 
   if (error) throw new Error(error.message);
@@ -41,9 +45,20 @@ export async function getConfiguracaoEmpresa(): Promise<ConfiguracaoEmpresa> {
 
 export async function updateConfiguracaoEmpresa(
   id: string,
-  values: { nome: string; cnpj: string; endereco: string; telefone: string; email: string },
+  values: {
+    nome: string;
+    cnpj: string;
+    endereco: string;
+    telefone: string;
+    email: string;
+    margemPadraoPrecoVenda: number;
+  },
 ) {
   const profile = await requireRole(["admin"]);
+
+  if (values.margemPadraoPrecoVenda < 0) {
+    throw new Error("A margem não pode ser negativa.");
+  }
 
   const supabase = await createClient();
   const { error } = await supabase
@@ -54,6 +69,7 @@ export async function updateConfiguracaoEmpresa(
       endereco: values.endereco || null,
       telefone: values.telefone || null,
       email: values.email || null,
+      margem_padrao_preco_venda: values.margemPadraoPrecoVenda,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);

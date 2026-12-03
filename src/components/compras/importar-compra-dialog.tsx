@@ -24,8 +24,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ProdutoRapidoModal } from "@/components/compras/produto-rapido-modal";
-import { FornecedorRapidoModal } from "@/components/compras/fornecedor-rapido-modal";
+import { ProdutoRapidoForm } from "@/components/compras/produto-rapido-modal";
+import { FornecedorRapidoForm } from "@/components/compras/fornecedor-rapido-modal";
 import {
   extrairDadosImportacao,
   buscarVariantePorEan,
@@ -119,7 +119,12 @@ function ConferenciaStep({
     const digitos = somenteDigitos(dados.fornecedorCnpjCpf);
     return fornecedores.find((f) => f.cnpj_cpf && somenteDigitos(f.cnpj_cpf) === digitos)?.id ?? "";
   });
-  const [criandoFornecedor, setCriandoFornecedor] = useState(false);
+  // Sem Dialog aninhado de propósito: abrir um segundo Dialog dentro deste
+  // fecha o diálogo pai (clique dentro do filho é visto como "fora" do
+  // pai, já que o conteúdo do filho é portalizado separadamente) — então
+  // o cadastro rápido de fornecedor/produto troca o conteúdo do MESMO
+  // diálogo em vez de empilhar outro.
+  const [subView, setSubView] = useState<"conferencia" | "fornecedor" | "produto">("conferencia");
 
   const [linhas, setLinhas] = useState<LinhaConferencia[]>(() =>
     dados.itens.map((item) => ({
@@ -194,6 +199,12 @@ function ConferenciaStep({
       toast.error("Ainda tem item sem produto correspondente.");
       return;
     }
+    if (linhas.some((l) => !produtosLista.some((p) => p.id === l.varianteId))) {
+      toast.error(
+        "Algum produto selecionado não está mais na lista — escolha de novo antes de confirmar.",
+      );
+      return;
+    }
     if (formaPagamento === "a_prazo" && !vencimentoPagamento) {
       toast.error("Informe o vencimento da compra a prazo.");
       return;
@@ -223,6 +234,47 @@ function ConferenciaStep({
     }
   }
 
+  if (subView === "fornecedor") {
+    return (
+      <FornecedorRapidoForm
+        nomeInicial={dados.fornecedorNome}
+        cnpjCpfInicial={dados.fornecedorCnpjCpf}
+        onCancelar={() => setSubView("conferencia")}
+        onCreated={(id, nome) => {
+          setFornecedoresLista((prev) => [...prev, { id, nome, cnpj_cpf: null, telefone: null, email: null, ativo: true }]);
+          setFornecedorId(id);
+          setSubView("conferencia");
+        }}
+      />
+    );
+  }
+
+  if (subView === "produto" && produtoRapidoIndex !== null) {
+    return (
+      <ProdutoRapidoForm
+        categorias={categorias}
+        marcas={marcas}
+        linhas={linhasTaxonomia}
+        nomeInicial={linhas[produtoRapidoIndex]?.descricaoFornecedor ?? ""}
+        custoInicial={linhas[produtoRapidoIndex]?.custoUnitario ?? 0}
+        eanInicial={dados.itens[produtoRapidoIndex]?.ean ?? null}
+        onCancelar={() => {
+          setSubView("conferencia");
+          setProdutoRapidoIndex(null);
+        }}
+        onCreated={(varianteId, nome, codigoInterno, custo) => {
+          setProdutosLista((prev) => [
+            ...prev,
+            { id: varianteId, nome, produto_nome: nome, codigo_interno: codigoInterno, custo },
+          ]);
+          updateLinha(produtoRapidoIndex, { varianteId });
+          setProdutoRapidoIndex(null);
+          setSubView("conferencia");
+        }}
+      />
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="space-y-1.5">
@@ -250,7 +302,7 @@ function ConferenciaStep({
             variant="outline"
             size="icon"
             aria-label="Cadastrar fornecedor"
-            onClick={() => setCriandoFornecedor(true)}
+            onClick={() => setSubView("fornecedor")}
           >
             <Plus className="size-4" />
           </Button>
@@ -312,7 +364,10 @@ function ConferenciaStep({
                   variant="outline"
                   size="sm"
                   className="gap-1.5"
-                  onClick={() => setProdutoRapidoIndex(index)}
+                  onClick={() => {
+                    setProdutoRapidoIndex(index);
+                    setSubView("produto");
+                  }}
                 >
                   <Plus className="size-3.5" />
                   Cadastrar produto
@@ -384,38 +439,6 @@ function ConferenciaStep({
       <Button onClick={handleConfirmar} disabled={submitting || carregandoMatch} className="w-full">
         {submitting ? "Salvando..." : "Importar compra (rascunho)"}
       </Button>
-
-      <FornecedorRapidoModal
-        open={criandoFornecedor}
-        onOpenChange={setCriandoFornecedor}
-        nomeInicial={dados.fornecedorNome}
-        cnpjCpfInicial={dados.fornecedorCnpjCpf}
-        onCreated={(id, nome) => {
-          setFornecedoresLista((prev) => [...prev, { id, nome, cnpj_cpf: null, telefone: null, email: null, ativo: true }]);
-          setFornecedorId(id);
-        }}
-      />
-
-      {produtoRapidoIndex !== null && (
-        <ProdutoRapidoModal
-          open={produtoRapidoIndex !== null}
-          onOpenChange={(open) => !open && setProdutoRapidoIndex(null)}
-          categorias={categorias}
-          marcas={marcas}
-          linhas={linhasTaxonomia}
-          nomeInicial={linhas[produtoRapidoIndex]?.descricaoFornecedor ?? ""}
-          custoInicial={linhas[produtoRapidoIndex]?.custoUnitario ?? 0}
-          eanInicial={dados.itens[produtoRapidoIndex]?.ean ?? null}
-          onCreated={(varianteId, nome, codigoInterno, custo) => {
-            setProdutosLista((prev) => [
-              ...prev,
-              { id: varianteId, nome, produto_nome: nome, codigo_interno: codigoInterno, custo },
-            ]);
-            updateLinha(produtoRapidoIndex, { varianteId });
-            setProdutoRapidoIndex(null);
-          }}
-        />
-      )}
     </div>
   );
 }

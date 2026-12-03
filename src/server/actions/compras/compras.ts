@@ -38,7 +38,12 @@ export async function criarCompra(values: NovaCompraValues) {
   );
 
   if (itensError) {
-    throw new Error(itensError.message);
+    await supabase.from("compras").delete().eq("id", compra.id);
+    throw new Error(
+      itensError.code === "23503"
+        ? "Um dos produtos selecionados não existe mais (pode ter sido excluído). Atualize a página e selecione de novo."
+        : itensError.message,
+    );
   }
 
   await supabase.from("audit_logs").insert({

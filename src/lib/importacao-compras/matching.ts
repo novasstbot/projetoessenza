@@ -12,15 +12,20 @@ function normalizar(texto: string): string {
     .trim();
 }
 
-function pontuarSimilaridade(a: string, b: string): number {
-  const tokensA = new Set(normalizar(a).split(" ").filter(Boolean));
-  const tokensB = new Set(normalizar(b).split(" ").filter(Boolean));
-  if (tokensA.size === 0 || tokensB.size === 0) return 0;
+// Descrição do fornecedor costuma vir com ruído extra (código do
+// fornecedor, CEST, observação tipo "trocado por X") que o nome do produto
+// cadastrado não tem — por isso a pontuação é por quanto do nome do
+// produto aparece na descrição (não o inverso), pra ruído extra na
+// descrição não derrubar a pontuação.
+function pontuarSimilaridade(descricaoFornecedor: string, nomeProduto: string): number {
+  const tokensDescricao = new Set(normalizar(descricaoFornecedor).split(" ").filter(Boolean));
+  const tokensProduto = new Set(normalizar(nomeProduto).split(" ").filter(Boolean));
+  if (tokensDescricao.size === 0 || tokensProduto.size === 0) return 0;
   let comuns = 0;
-  for (const token of tokensA) {
-    if (tokensB.has(token)) comuns++;
+  for (const token of tokensProduto) {
+    if (tokensDescricao.has(token)) comuns++;
   }
-  return comuns / Math.max(tokensA.size, tokensB.size);
+  return comuns / tokensProduto.size;
 }
 
 const LIMIAR_SUGESTAO = 0.5;

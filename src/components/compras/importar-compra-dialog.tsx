@@ -34,7 +34,7 @@ import { criarCompra } from "@/server/actions/compras/compras";
 import { somenteDigitos } from "@/lib/importacao-compras/tipos";
 import { sugerirProdutoPorNome } from "@/lib/importacao-compras/matching";
 import type { CompraImportada } from "@/lib/importacao-compras";
-import type { ProdutoCompra } from "@/modules/compras/types";
+import type { ProdutoCompra, ContaCompra } from "@/modules/compras/types";
 import type { Fornecedor } from "@/modules/fornecedores/types";
 import type { Categoria, Linha, Marca } from "@/modules/produtos/types";
 
@@ -101,6 +101,7 @@ function ConferenciaStep({
   categorias,
   marcas,
   linhasTaxonomia,
+  contas,
   onDone,
 }: {
   dados: CompraImportada;
@@ -109,6 +110,7 @@ function ConferenciaStep({
   categorias: Categoria[];
   marcas: Marca[];
   linhasTaxonomia: Linha[];
+  contas: ContaCompra[];
   onDone: () => void;
 }) {
   const router = useRouter();
@@ -142,6 +144,7 @@ function ConferenciaStep({
   const [vencimentoPagamento, setVencimentoPagamento] = useState("");
   const [parcelas, setParcelas] = useState(1);
   const [valorFrete, setValorFrete] = useState(dados.valorFrete);
+  const [contaFinanceiraId, setContaFinanceiraId] = useState(contas[0]?.id ?? "");
   const [observacao, setObservacao] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -211,6 +214,10 @@ function ConferenciaStep({
       toast.error("Informe o vencimento da compra a prazo.");
       return;
     }
+    if (formaPagamento === "a_vista" && !contaFinanceiraId) {
+      toast.error("Selecione a conta financeira usada no pagamento.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -221,6 +228,7 @@ function ConferenciaStep({
         vencimentoPagamento,
         parcelas,
         valorFrete,
+        contaFinanceiraId,
         itens: linhas.map((l) => ({
           variante_id: l.varianteId,
           quantidade: l.quantidade,
@@ -403,7 +411,28 @@ function ConferenciaStep({
         </div>
       </div>
 
-      {formaPagamento === "a_prazo" && (
+      {formaPagamento === "a_vista" ? (
+        <div className="space-y-1.5">
+          <Label>Conta financeira (pagamento)</Label>
+          <Select value={contaFinanceiraId} onValueChange={(v) => v && setContaFinanceiraId(v)}>
+            <SelectTrigger className="w-full">
+              <SelectValue>
+                {() => contas.find((c) => c.id === contaFinanceiraId)?.nome ?? "Selecione"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {contas.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            O pagamento é lançado no financeiro agora, debitando essa conta.
+          </p>
+        </div>
+      ) : (
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label>1º vencimento</Label>
@@ -474,12 +503,14 @@ export function ImportarCompraDialog({
   categorias,
   marcas,
   linhas,
+  contas,
 }: {
   fornecedores: Fornecedor[];
   produtos: ProdutoCompra[];
   categorias: Categoria[];
   marcas: Marca[];
   linhas: Linha[];
+  contas: ContaCompra[];
 }) {
   const [open, setOpen] = useState(false);
   const [dados, setDados] = useState<CompraImportada | null>(null);
@@ -514,6 +545,7 @@ export function ImportarCompraDialog({
             categorias={categorias}
             marcas={marcas}
             linhasTaxonomia={linhas}
+            contas={contas}
             onDone={() => handleOpenChange(false)}
           />
         ) : (

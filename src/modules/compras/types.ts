@@ -42,3 +42,8 @@ export type ProdutoCompra = {
   codigo_interno: string;
   custo: number;
 };
+
+export type ContaCompra = {
+  id: string;
+  nome: string;
+};

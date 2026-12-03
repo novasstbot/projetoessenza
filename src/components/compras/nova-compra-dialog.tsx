@@ -24,7 +24,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { criarCompra } from "@/server/actions/compras/compras";
-import type { ProdutoCompra } from "@/modules/compras/types";
+import type { ProdutoCompra, ContaCompra } from "@/modules/compras/types";
 import type { Fornecedor } from "@/modules/fornecedores/types";
 
 type Item = { produto: ProdutoCompra; quantidade: number; custo_unitario: number };
@@ -36,10 +36,12 @@ function formatCurrency(value: number) {
 function NovaCompraForm({
   fornecedores,
   produtos,
+  contas,
   onSuccess,
 }: {
   fornecedores: Fornecedor[];
   produtos: ProdutoCompra[];
+  contas: ContaCompra[];
   onSuccess: () => void;
 }) {
   const router = useRouter();
@@ -49,6 +51,7 @@ function NovaCompraForm({
   const [vencimentoPagamento, setVencimentoPagamento] = useState("");
   const [parcelas, setParcelas] = useState(1);
   const [valorFrete, setValorFrete] = useState(0);
+  const [contaFinanceiraId, setContaFinanceiraId] = useState(contas[0]?.id ?? "");
   const [items, setItems] = useState<Item[]>([]);
   const [term, setTerm] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -100,6 +103,10 @@ function NovaCompraForm({
       toast.error("Informe o vencimento da compra a prazo.");
       return;
     }
+    if (formaPagamento === "a_vista" && !contaFinanceiraId) {
+      toast.error("Selecione a conta financeira usada no pagamento.");
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -110,6 +117,7 @@ function NovaCompraForm({
         vencimentoPagamento,
         parcelas,
         valorFrete,
+        contaFinanceiraId,
         itens: items.map((i) => ({
           variante_id: i.produto.id,
           quantidade: i.quantidade,
@@ -231,7 +239,28 @@ function NovaCompraForm({
         </div>
       </div>
 
-      {formaPagamento === "a_prazo" && (
+      {formaPagamento === "a_vista" ? (
+        <div className="space-y-1.5">
+          <Label>Conta financeira (pagamento)</Label>
+          <Select value={contaFinanceiraId} onValueChange={(v) => v && setContaFinanceiraId(v)}>
+            <SelectTrigger className="w-full">
+              <SelectValue>
+                {() => contas.find((c) => c.id === contaFinanceiraId)?.nome ?? "Selecione"}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {contas.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.nome}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            O pagamento é lançado no financeiro agora, debitando essa conta.
+          </p>
+        </div>
+      ) : (
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-1.5">
             <Label>1º vencimento</Label>
@@ -252,8 +281,8 @@ function NovaCompraForm({
           </div>
           <p className="col-span-2 -mt-2 text-xs text-muted-foreground">
             {parcelas > 1
-              ? `Gera ${parcelas} contas a pagar mensais a partir do 1º vencimento, quando a compra for recebida.`
-              : "Gera uma conta a pagar automaticamente quando a compra for recebida."}
+              ? `Gera ${parcelas} contas a pagar mensais a partir do 1º vencimento, já ao criar a compra.`
+              : "Gera uma conta a pagar pendente automaticamente ao criar a compra."}
           </p>
         </div>
       )}
@@ -297,9 +326,11 @@ function NovaCompraForm({
 export function NovaCompraDialog({
   fornecedores,
   produtos,
+  contas,
 }: {
   fornecedores: Fornecedor[];
   produtos: ProdutoCompra[];
+  contas: ContaCompra[];
 }) {
   const [open, setOpen] = useState(false);
 
@@ -324,6 +355,7 @@ export function NovaCompraDialog({
           <NovaCompraForm
             fornecedores={fornecedores}
             produtos={produtos}
+            contas={contas}
             onSuccess={() => setOpen(false)}
           />
         )}

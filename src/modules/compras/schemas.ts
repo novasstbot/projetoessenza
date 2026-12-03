@@ -8,6 +8,7 @@ export const novaCompraSchema = z
     vencimentoPagamento: z.string().optional().or(z.literal("")),
     parcelas: z.number().int().min(1).max(10),
     valorFrete: z.number().min(0).default(0),
+    contaFinanceiraId: z.string().uuid().optional().or(z.literal("")),
     itens: z
       .array(
         z.object({
@@ -24,6 +25,13 @@ export const novaCompraSchema = z
         code: "custom",
         message: "Informe o vencimento da compra a prazo",
         path: ["vencimentoPagamento"],
+      });
+    }
+    if (data.formaPagamento === "a_vista" && !data.contaFinanceiraId) {
+      ctx.addIssue({
+        code: "custom",
+        message: "Selecione a conta financeira usada no pagamento",
+        path: ["contaFinanceiraId"],
       });
     }
   });

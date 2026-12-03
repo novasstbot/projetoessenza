@@ -19,6 +19,7 @@ export default async function ComprasPage() {
     { data: categorias },
     { data: marcas },
     { data: linhas },
+    { data: contas },
   ] = await Promise.all([
     supabase
       .from("compras")
@@ -36,6 +37,7 @@ export default async function ComprasPage() {
     supabase.from("categorias").select("id, nome").order("nome"),
     supabase.from("marcas").select("id, nome").order("nome"),
     supabase.from("produto_linhas").select("id, nome").order("nome"),
+    supabase.from("contas_financeiras").select("id, nome").eq("ativo", true).order("nome"),
   ]);
 
   const produtosCompra = (produtos ?? []).map((v) => ({
@@ -60,8 +62,13 @@ export default async function ComprasPage() {
                 categorias={categorias ?? []}
                 marcas={marcas ?? []}
                 linhas={linhas ?? []}
+                contas={contas ?? []}
               />
-              <NovaCompraDialog fornecedores={fornecedores ?? []} produtos={produtosCompra} />
+              <NovaCompraDialog
+                fornecedores={fornecedores ?? []}
+                produtos={produtosCompra}
+                contas={contas ?? []}
+              />
             </div>
           )
         }

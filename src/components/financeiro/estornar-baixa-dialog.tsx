@@ -14,17 +14,24 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { estornarBaixaContaPagar, estornarBaixaContaReceber } from "@/server/actions/financeiro/contas";
+import { cancelarCompra } from "@/server/actions/compras/compras";
 
 export function EstornarBaixaDialog({
   contaId,
   tipo,
+  compraId = null,
+  compraStatus = null,
 }: {
   contaId: string;
   tipo: "pagar" | "receber";
+  compraId?: string | null;
+  compraStatus?: "rascunho" | "recebida" | "cancelada" | null;
 }) {
   const [open, setOpen] = useState(false);
   const [motivo, setMotivo] = useState("");
+  const [cancelarJunto, setCancelarJunto] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
 
@@ -40,7 +47,22 @@ export function EstornarBaixaDialog({
       } else {
         await estornarBaixaContaReceber(contaId, { motivo: motivo.trim() });
       }
-      toast.success("Baixa estornada.");
+
+      if (tipo === "pagar" && compraId && compraStatus === "rascunho" && cancelarJunto) {
+        try {
+          await cancelarCompra(compraId);
+          toast.success("Baixa estornada e compra cancelada.");
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? `Baixa estornada, mas não foi possível cancelar a compra: ${error.message}`
+              : "Baixa estornada, mas não foi possível cancelar a compra.",
+          );
+        }
+      } else {
+        toast.success("Baixa estornada.");
+      }
+
       setOpen(false);
       setMotivo("");
       router.refresh();
@@ -74,6 +96,33 @@ export function EstornarBaixaDialog({
               placeholder="Justifique o estorno"
             />
           </div>
+
+          {tipo === "pagar" && compraId && compraStatus === "rascunho" && (
+            <div className="flex items-start gap-2.5 text-sm text-foreground">
+              <Switch
+                size="sm"
+                checked={cancelarJunto}
+                onCheckedChange={(v) => setCancelarJunto(v === true)}
+                className="mt-0.5"
+              />
+              <span>
+                Cancelar a compra junto
+                <span className="block text-xs text-muted-foreground">
+                  Essa conta veio de uma compra à vista. Como ela ainda não foi recebida (sem
+                  impacto no estoque), cancelar junto evita deixar uma conta &quot;pendente&quot;
+                  de uma compra que era pra ter sido paga na hora.
+                </span>
+              </span>
+            </div>
+          )}
+
+          {tipo === "pagar" && compraId && compraStatus === "recebida" && (
+            <p className="text-xs text-muted-foreground">
+              Essa conta veio de uma compra já recebida (o estoque já deu entrada). Estornar aqui
+              desfaz só o pagamento — não reverte o estoque.
+            </p>
+          )}
+
           <Button onClick={handleConfirm} disabled={submitting} className="w-full">
             {submitting ? "Confirmando..." : "Confirmar"}
           </Button>

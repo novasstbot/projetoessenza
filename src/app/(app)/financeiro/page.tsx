@@ -52,7 +52,9 @@ export default async function FinanceiroPage() {
   ] = await Promise.all([
     supabase
       .from("contas_pagar")
-      .select("id, descricao, categoria, valor, vencimento, status, pago_em, fornecedores(nome)")
+      .select(
+        "id, descricao, categoria, valor, vencimento, status, pago_em, compra_id, compras(status), fornecedores(nome)",
+      )
       .order("vencimento"),
     supabase
       .from("contas_receber")

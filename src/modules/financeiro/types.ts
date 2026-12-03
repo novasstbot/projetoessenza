@@ -153,6 +153,8 @@ export type ContaPagar = {
   vencimento: string;
   status: ContaPagarStatus;
   pago_em: string | null;
+  compra_id: string | null;
+  compras: { status: "rascunho" | "recebida" | "cancelada" } | null;
   fornecedores: { nome: string } | null;
 };
 

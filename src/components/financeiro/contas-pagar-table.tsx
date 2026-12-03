@@ -76,7 +76,12 @@ export function ContasPagarTable({
                         />
                       )}
                       {conta.status === "pago" && (
-                        <EstornarBaixaDialog contaId={conta.id} tipo="pagar" />
+                        <EstornarBaixaDialog
+                          contaId={conta.id}
+                          tipo="pagar"
+                          compraId={conta.compra_id}
+                          compraStatus={conta.compras?.status ?? null}
+                        />
                       )}
                     </td>
                   )}

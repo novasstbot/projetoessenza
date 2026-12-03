@@ -4,6 +4,7 @@ import { ProdutoEditor } from "@/components/produtos/produto-editor";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth/session";
 import type {
+  LoteVariante,
   MovimentoVariante,
   ProdutoComVariantes,
   VarianteDetalhada,
@@ -34,7 +35,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
 
   const varianteIds = produto.produto_variantes.map((v: { id: string }) => v.id);
 
-  const [{ data: estoque }, { data: movimentos }] = await Promise.all([
+  const [{ data: estoque }, { data: movimentos }, { data: lotesEstoque }] = await Promise.all([
     varianteIds.length > 0
       ? supabase.from("estoque_atual").select("variante_id, quantidade_atual").in("variante_id", varianteIds)
       : Promise.resolve({ data: [] }),
@@ -46,11 +47,27 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
           .order("created_at", { ascending: false })
           .limit(50)
       : Promise.resolve({ data: [] }),
+    varianteIds.length > 0
+      ? supabase
+          .from("lotes_estoque")
+          .select("variante_id, quantidade_inicial, quantidade_restante, custo_unitario, preco_venda, created_at")
+          .in("variante_id", varianteIds)
+          .order("created_at", { ascending: true })
+      : Promise.resolve({ data: [] }),
   ]);
 
   const quantidadePorVariante = new Map(
     (estoque ?? []).map((item) => [item.variante_id, item.quantidade_atual]),
   );
+
+  // Numera os lotes na ordem em que foram criados (1 = mais antigo) —
+  // histórico completo, incluindo lotes já esgotados.
+  const contadorPorVariante = new Map<string, number>();
+  const lotes: LoteVariante[] = (lotesEstoque ?? []).map((l) => {
+    const numero = (contadorPorVariante.get(l.variante_id) ?? 0) + 1;
+    contadorPorVariante.set(l.variante_id, numero);
+    return { numero, ...l };
+  });
 
   const produtoTyped = produto as unknown as ProdutoComVariantes;
   const variantes: VarianteDetalhada[] = produtoTyped.produto_variantes.map((v) => ({
@@ -65,6 +82,7 @@ export default async function ProdutoPage({ params }: { params: Promise<{ id: st
         produto={produtoTyped}
         variantes={variantes}
         movimentos={(movimentos as unknown as MovimentoVariante[]) ?? []}
+        lotes={lotes}
         categorias={categorias ?? []}
         marcas={marcas ?? []}
         linhas={linhas ?? []}

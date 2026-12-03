@@ -9,6 +9,16 @@ export const movimentacaoOrigemLabels: Record<MovimentacaoOrigem, string> = {
   perda: "Perda",
 };
 
+// Número é a posição do lote na fila de compras dessa variação (1 = mais
+// antigo), estável mesmo depois que um lote anterior esgota — não é
+// renumerado.
+export type LoteResumo = {
+  numero: number;
+  quantidade_restante: number;
+  custo_unitario: number;
+  preco_venda: number;
+};
+
 // Representa uma variação de produto (o estoque pertence à variação, nunca
 // só ao produto principal). produto_nome é o nome do produto principal, só
 // pra dar contexto na tela.
@@ -22,6 +32,7 @@ export type ProdutoComEstoque = {
   quantidade_atual: number;
   tem_movimentacao: boolean;
   imagem_thumb?: string | null;
+  lotes: LoteResumo[];
 };
 
 // Quantos dias antes do vencimento um produto já conta como "próximo da

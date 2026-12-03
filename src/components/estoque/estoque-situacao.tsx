@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SortableTh, toggleSort, type SortState } from "@/components/ui/sortable-th";
 import { cn } from "@/lib/utils";
 import { DIAS_PROXIMO_DA_VALIDADE, type ProdutoComEstoque } from "@/modules/estoque/types";
@@ -15,6 +16,35 @@ type SortKey = "produto" | "atual" | "minimo" | "validade";
 
 function formatDate(value: string) {
   return new Date(value + "T00:00:00").toLocaleDateString("pt-BR");
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
+}
+
+function LoteIndicador({ lotes }: { lotes: ProdutoComEstoque["lotes"] }) {
+  if (lotes.length === 0) return null;
+
+  return (
+    <Popover>
+      <PopoverTrigger className="rounded border border-border px-1.5 py-0.5 text-[11px] text-muted-foreground hover:bg-muted">
+        {lotes.length === 1 ? `Lote ${lotes[0].numero}` : `${lotes.length} lotes`}
+      </PopoverTrigger>
+      <PopoverContent className="w-64" align="start">
+        <p className="mb-2 text-xs font-medium text-foreground">Lotes em estoque</p>
+        <div className="space-y-1.5 text-sm">
+          {lotes.map((l) => (
+            <div key={l.numero} className="flex items-center justify-between gap-2">
+              <span className="text-foreground">Lote {l.numero}</span>
+              <span className="text-xs text-muted-foreground">
+                {l.quantidade_restante} un · custo {formatCurrency(l.custo_unitario)}
+              </span>
+            </div>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] }) {
@@ -243,7 +273,12 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-foreground">{produto.quantidade_atual}</td>
+                      <td className="px-4 py-2.5 text-foreground">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span>{produto.quantidade_atual}</span>
+                          <LoteIndicador lotes={produto.lotes} />
+                        </div>
+                      </td>
                       <td className="px-4 py-2.5 text-muted-foreground">
                         {produto.estoque_minimo}
                       </td>

@@ -27,12 +27,14 @@ import {
 import { VariantesTab } from "@/components/produtos/variantes-tab";
 import { CodigosBarraTab } from "@/components/produtos/codigos-barra-tab";
 import { HistoricoTab } from "@/components/produtos/historico-tab";
+import { LotesTab } from "@/components/produtos/lotes-tab";
 import { ImagemManager } from "@/components/produtos/imagem-manager";
 import { updateProdutoPrincipal, toggleProdutoAtivo } from "@/server/actions/produtos/products";
 import { produtoSchema, type ProdutoFormValues } from "@/modules/produtos/schemas";
 import type {
   Categoria,
   Linha,
+  LoteVariante,
   Marca,
   MovimentoVariante,
   ProdutoComVariantes,
@@ -40,7 +42,7 @@ import type {
 } from "@/modules/produtos/types";
 
 const NONE = "none";
-type Aba = "dados" | "variantes" | "codigos" | "historico";
+type Aba = "dados" | "variantes" | "codigos" | "historico" | "lotes";
 
 function DadosGeraisForm({
   produto,
@@ -261,6 +263,7 @@ export function ProdutoEditor({
   produto,
   variantes,
   movimentos,
+  lotes,
   categorias,
   marcas,
   linhas,
@@ -268,6 +271,7 @@ export function ProdutoEditor({
   produto: ProdutoComVariantes;
   variantes: VarianteDetalhada[];
   movimentos: MovimentoVariante[];
+  lotes: LoteVariante[];
   categorias: Categoria[];
   marcas: Marca[];
   linhas: Linha[];
@@ -312,6 +316,14 @@ export function ProdutoEditor({
         >
           Histórico
         </Button>
+        <Button
+          type="button"
+          variant={aba === "lotes" ? "secondary" : "outline"}
+          size="sm"
+          onClick={() => setAba("lotes")}
+        >
+          Lotes
+        </Button>
       </div>
 
       {aba === "dados" && (
@@ -330,6 +342,8 @@ export function ProdutoEditor({
       {aba === "codigos" && <CodigosBarraTab produtoId={produto.id} variantes={variantes} />}
 
       {aba === "historico" && <HistoricoTab variantes={variantes} movimentos={movimentos} />}
+
+      {aba === "lotes" && <LotesTab variantes={variantes} lotes={lotes} />}
     </div>
   );
 }

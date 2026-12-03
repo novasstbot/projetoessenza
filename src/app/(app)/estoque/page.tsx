@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { unwrapRelacao } from "@/lib/supabase/relations";
 import { resolverThumb } from "@/lib/produtos/imagem";
 import { getProfile } from "@/server/auth/session";
-import type { ProdutoComEstoque } from "@/modules/estoque/types";
+import type { LoteResumo, ProdutoComEstoque } from "@/modules/estoque/types";
 
 export default async function EstoquePage() {
   const [supabase, profile] = await Promise.all([createClient(), getProfile()]);
@@ -24,6 +24,36 @@ export default async function EstoquePage() {
       .order("nome"),
     supabase.from("estoque_atual").select("variante_id, quantidade_atual"),
   ]);
+
+  const varianteIds = (variantes ?? []).map((v) => v.id);
+  const { data: lotes } =
+    varianteIds.length > 0
+      ? await supabase
+          .from("lotes_estoque")
+          .select("variante_id, quantidade_restante, custo_unitario, preco_venda")
+          .in("variante_id", varianteIds)
+          .order("created_at", { ascending: true })
+      : { data: [] };
+
+  // Numera os lotes na ordem em que foram criados (1 = mais antigo) e só
+  // mantém os que ainda têm saldo — a numeração não muda quando um lote
+  // anterior esgota, então "lote 2" continua sendo o mesmo lote de sempre.
+  const lotesAtivosPorVariante = new Map<string, LoteResumo[]>();
+  const contadorPorVariante = new Map<string, number>();
+  for (const lote of lotes ?? []) {
+    const numero = (contadorPorVariante.get(lote.variante_id) ?? 0) + 1;
+    contadorPorVariante.set(lote.variante_id, numero);
+    if (lote.quantidade_restante > 0) {
+      const lista = lotesAtivosPorVariante.get(lote.variante_id) ?? [];
+      lista.push({
+        numero,
+        quantidade_restante: lote.quantidade_restante,
+        custo_unitario: lote.custo_unitario,
+        preco_venda: lote.preco_venda,
+      });
+      lotesAtivosPorVariante.set(lote.variante_id, lista);
+    }
+  }
 
   const estoquePorVariante = new Map(
     (estoqueAtual ?? []).map((item) => [item.variante_id, item.quantidade_atual]),
@@ -45,6 +75,7 @@ export default async function EstoquePage() {
         { produto_imagens: produtoDaVariante?.produto_imagens ?? [] },
         unwrapRelacao(produtoDaVariante?.categorias),
       ),
+      lotes: lotesAtivosPorVariante.get(v.id) ?? [],
     };
   });
 

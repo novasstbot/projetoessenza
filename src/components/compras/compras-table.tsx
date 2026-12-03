@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { PackageCheck, Ban } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { DetalhesCompraDialog } from "@/components/compras/detalhes-compra-dialog";
 import { receberCompra, cancelarCompra } from "@/server/actions/compras/compras";
 import type { Compra } from "@/modules/compras/types";
 
@@ -18,7 +19,7 @@ function formatDate(value: string) {
 }
 
 const statusLabel: Record<Compra["status"], string> = {
-  rascunho: "Rascunho",
+  rascunho: "À receber",
   recebida: "Recebida",
   cancelada: "Cancelada",
 };
@@ -101,29 +102,32 @@ export function ComprasTable({ compras, canManage }: { compras: Compra[]; canMan
                   </td>
                   {canManage && (
                     <td className="px-4 py-2.5">
-                      {compra.status === "rascunho" && (
-                        <div className="flex justify-end gap-1">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-1.5"
-                            disabled={loadingId === compra.id}
-                            onClick={() => handleReceber(compra.id)}
-                          >
-                            <PackageCheck className="size-3.5" />
-                            Receber
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            aria-label="Cancelar compra"
-                            disabled={loadingId === compra.id}
-                            onClick={() => handleCancelar(compra.id)}
-                          >
-                            <Ban className="size-3.5 text-destructive" />
-                          </Button>
-                        </div>
-                      )}
+                      <div className="flex justify-end gap-1">
+                        {compra.status === "rascunho" && (
+                          <>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="gap-1.5"
+                              disabled={loadingId === compra.id}
+                              onClick={() => handleReceber(compra.id)}
+                            >
+                              <PackageCheck className="size-3.5" />
+                              Receber
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-sm"
+                              aria-label="Cancelar compra"
+                              disabled={loadingId === compra.id}
+                              onClick={() => handleCancelar(compra.id)}
+                            >
+                              <Ban className="size-3.5 text-destructive" />
+                            </Button>
+                          </>
+                        )}
+                        <DetalhesCompraDialog compraId={compra.id} />
+                      </div>
                     </td>
                   )}
                 </tr>

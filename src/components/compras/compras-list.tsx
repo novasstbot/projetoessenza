@@ -1,64 +1,77 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 import { ComprasTable } from "@/components/compras/compras-table";
-import type { Compra } from "@/modules/compras/types";
-import type { Fornecedor } from "@/modules/fornecedores/types";
+import type { Compra, CompraStatus } from "@/modules/compras/types";
 
 const TODOS = "todos";
 
+const statusFiltroLabel: Record<CompraStatus, string> = {
+  rascunho: "À receber",
+  recebida: "Recebida",
+  cancelada: "Cancelada",
+};
+
 export function ComprasList({
   compras,
-  fornecedores,
   canManage,
 }: {
   compras: Compra[];
-  fornecedores: Fornecedor[];
   canManage: boolean;
 }) {
   const [range, setRange] = useState<DateRange>(null);
-  const [fornecedorId, setFornecedorId] = useState(TODOS);
+  const [fornecedorBusca, setFornecedorBusca] = useState("");
+  const [status, setStatus] = useState<CompraStatus | "todos">(TODOS);
 
   const filtradas = useMemo(() => {
+    const termo = fornecedorBusca.trim().toLowerCase();
     return compras.filter((compra) => {
       const data = compra.created_at.slice(0, 10);
       const matchesRange = !range || (data >= range.from && data <= range.to);
-      const matchesFornecedor = fornecedorId === TODOS || compra.fornecedor_id === fornecedorId;
-      return matchesRange && matchesFornecedor;
+      const matchesFornecedor = !termo || (compra.fornecedores?.nome ?? "").toLowerCase().includes(termo);
+      const matchesStatus = status === TODOS || compra.status === status;
+      return matchesRange && matchesFornecedor && matchesStatus;
     });
-  }, [compras, range, fornecedorId]);
+  }, [compras, range, fornecedorBusca, status]);
 
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <DateRangeFilter onChange={setRange} />
-        <Select value={fornecedorId} onValueChange={(v) => v && setFornecedorId(v)}>
-          <SelectTrigger className="w-48">
-            <SelectValue>
-              {() =>
-                fornecedorId === TODOS
-                  ? "Todos os fornecedores"
-                  : (fornecedores.find((f) => f.id === fornecedorId)?.nome ?? "Todos os fornecedores")
-              }
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={TODOS}>Todos os fornecedores</SelectItem>
-            {fornecedores.map((f) => (
-              <SelectItem key={f.id} value={f.id}>
-                {f.nome}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="relative w-56">
+          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={fornecedorBusca}
+            onChange={(e) => setFornecedorBusca(e.target.value)}
+            placeholder="Buscar fornecedor"
+            className="pl-8"
+          />
+        </div>
+        <div className="flex gap-1.5">
+          <Button
+            type="button"
+            size="sm"
+            variant={status === TODOS ? "secondary" : "outline"}
+            onClick={() => setStatus(TODOS)}
+          >
+            Todos
+          </Button>
+          {(Object.keys(statusFiltroLabel) as CompraStatus[]).map((s) => (
+            <Button
+              key={s}
+              type="button"
+              size="sm"
+              variant={status === s ? "secondary" : "outline"}
+              onClick={() => setStatus(s)}
+            >
+              {statusFiltroLabel[s]}
+            </Button>
+          ))}
+        </div>
       </div>
       <ComprasTable compras={filtradas} canManage={canManage} />
     </div>

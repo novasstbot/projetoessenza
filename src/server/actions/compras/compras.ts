@@ -56,6 +56,23 @@ export async function criarCompra(values: NovaCompraValues) {
   revalidatePath("/compras");
 }
 
+export async function getDetalhesCompra(compraId: string) {
+  await requireRole(["admin", "gerente", "estoquista"]);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("compras")
+    .select(
+      "id, status, observacao, created_at, recebida_em, forma_pagamento, vencimento_pagamento, parcelas, fornecedores(nome, cnpj_cpf), itens_compra(quantidade, custo_unitario, subtotal, produto_variantes(nome, codigo_interno, produtos(nome)))",
+    )
+    .eq("id", compraId)
+    .single();
+
+  if (error) throw new Error(error.message);
+
+  return data;
+}
+
 export async function receberCompra(compraId: string) {
   await requireRole(["admin", "gerente", "estoquista"]);
 

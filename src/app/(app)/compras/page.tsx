@@ -66,11 +66,7 @@ export default async function ComprasPage() {
           )
         }
       />
-      <ComprasList
-        compras={(compras as unknown as Compra[]) ?? []}
-        fornecedores={fornecedores ?? []}
-        canManage={canManage}
-      />
+      <ComprasList compras={(compras as unknown as Compra[]) ?? []} canManage={canManage} />
     </div>
   );
 }

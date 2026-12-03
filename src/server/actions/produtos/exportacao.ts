@@ -4,9 +4,10 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth/session";
 import { unwrapRelacao } from "@/lib/supabase/relations";
-import type { ResultadoImportacaoPrecos } from "@/modules/produtos/types";
+import type { ResultadoImportacaoProdutos } from "@/modules/produtos/types";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
+const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function csvEscape(valor: string): string {
   if (/[;"\n]/.test(valor)) {
@@ -15,12 +16,12 @@ function csvEscape(valor: string): string {
   return valor;
 }
 
+// id_interno é o id da variação — não muda nunca, por isso é a chave de
+// match na reimportação. É o que permite editar até o código interno e o
+// nome via planilha sem perder a referência de qual produto é qual.
 const CABECALHO_CSV_PRODUTOS =
-  "codigo_interno;produto;variacao;categoria;marca;preco_venda;codigo_barras";
+  "id_interno;codigo_interno;produto;variacao;categoria;marca;preco_venda;codigo_barras";
 
-// Um linha por variação — é a unidade que tem preço/código de barras
-// próprios. codigo_interno é a chave de match na reimportação (estável e
-// único), por isso vem sempre primeiro.
 export async function exportarProdutosCsv(): Promise<string> {
   await requireRole(["admin", "gerente"]);
   const supabase = await createClient();
@@ -28,7 +29,7 @@ export async function exportarProdutosCsv(): Promise<string> {
   const { data, error } = await supabase
     .from("produto_variantes")
     .select(
-      "codigo_interno, nome, preco_venda, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
+      "id, codigo_interno, nome, preco_venda, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
     )
     .order("codigo_interno");
 
@@ -48,6 +49,7 @@ export async function exportarProdutosCsv(): Promise<string> {
 
     linhas.push(
       [
+        variante.id,
         csvEscape(variante.codigo_interno ?? ""),
         csvEscape(produto?.nome ?? ""),
         csvEscape(variante.nome ?? ""),
@@ -92,13 +94,13 @@ function parseLinhaCsv(linha: string): string[] {
   return campos;
 }
 
-// Reimportação da planilha exportada (ou editada) pra atualizar preço em
-// massa por codigo_interno. Sempre sobrescreve — o preço novo vale pra todo
-// lote ainda ativo da variação (ver importar_preco_variante), não só o
-// vigente, senão o preço voltaria sozinho quando o próximo lote assumisse.
-// Categoria/marca/código de barras da planilha são só referência: esta
-// importação não altera esses campos.
-export async function importarPrecosCsv(formData: FormData): Promise<ResultadoImportacaoPrecos> {
+// Reimportação da planilha exportada (editada) — casa pelo id_interno (não
+// muda nunca), por isso dá pra editar até código interno e nome. Categoria,
+// marca e código de barras do arquivo continuam só referência, não são
+// alterados por essa importação.
+export async function importarProdutosCsv(
+  formData: FormData,
+): Promise<ResultadoImportacaoProdutos> {
   await requireRole(["admin", "gerente"]);
 
   const file = formData.get("file");
@@ -110,54 +112,84 @@ export async function importarPrecosCsv(formData: FormData): Promise<ResultadoIm
   if (linhas.length <= 1) throw new Error("Arquivo vazio ou sem linhas de dados.");
 
   const cabecalho = parseLinhaCsv(linhas[0]).map((c) => c.trim().toLowerCase());
+  const idxId = cabecalho.indexOf("id_interno");
   const idxCodigo = cabecalho.indexOf("codigo_interno");
+  const idxProduto = cabecalho.indexOf("produto");
+  const idxVariacao = cabecalho.indexOf("variacao");
   const idxPreco = cabecalho.indexOf("preco_venda");
-  if (idxCodigo === -1 || idxPreco === -1) {
+  if (idxId === -1 || idxCodigo === -1 || idxProduto === -1 || idxVariacao === -1) {
     throw new Error(
-      "Cabeçalho inválido — esperado ao menos as colunas codigo_interno e preco_venda.",
+      "Cabeçalho inválido — esperado ao menos as colunas id_interno, codigo_interno, produto e variacao.",
     );
   }
 
   const supabase = await createClient();
-  const { data: variantes, error } = await supabase
-    .from("produto_variantes")
-    .select("id, codigo_interno");
+  const { data: variantes, error } = await supabase.from("produto_variantes").select("id, produto_id");
   if (error) throw new Error(error.message);
 
-  const porCodigo = new Map((variantes ?? []).map((v) => [v.codigo_interno, v.id]));
+  const produtoIdPorVariante = new Map((variantes ?? []).map((v) => [v.id, v.produto_id]));
 
-  const resultado: ResultadoImportacaoPrecos = { atualizados: 0, naoEncontrados: [], erros: [] };
+  const resultado: ResultadoImportacaoProdutos = { atualizados: 0, naoEncontrados: [], erros: [] };
 
   for (const linha of linhas.slice(1)) {
     const campos = parseLinhaCsv(linha);
-    const codigo = (campos[idxCodigo] ?? "").trim();
-    const precoTexto = (campos[idxPreco] ?? "").trim();
-    if (!codigo) continue;
+    const id = (campos[idxId] ?? "").trim();
+    const identificador = (campos[idxCodigo] ?? "").trim() || id || "(linha em branco)";
 
-    const varianteId = porCodigo.get(codigo);
-    if (!varianteId) {
-      resultado.naoEncontrados.push(codigo);
+    if (!id || !REGEX_UUID.test(id)) {
+      resultado.naoEncontrados.push(identificador);
       continue;
     }
 
-    if (!precoTexto) continue;
-
-    const preco = Number(precoTexto.replace(",", "."));
-    if (!Number.isFinite(preco) || preco <= 0) {
-      resultado.erros.push({ codigo_interno: codigo, mensagem: "Preço inválido." });
+    const produtoId = produtoIdPorVariante.get(id);
+    if (!produtoId) {
+      resultado.naoEncontrados.push(identificador);
       continue;
     }
 
-    const { error: rpcError } = await supabase.rpc("importar_preco_variante", {
-      p_variante_id: varianteId,
-      p_preco_venda: preco,
-    });
-    if (rpcError) {
-      resultado.erros.push({ codigo_interno: codigo, mensagem: rpcError.message });
-      continue;
-    }
+    try {
+      const codigoInterno = (campos[idxCodigo] ?? "").trim();
+      const nomeVariacao = (campos[idxVariacao] ?? "").trim();
+      const nomeProduto = (campos[idxProduto] ?? "").trim();
+      if (!codigoInterno) throw new Error("Código interno não pode ficar vazio.");
+      if (!nomeVariacao) throw new Error("Nome da variação não pode ficar vazio.");
+      if (!nomeProduto) throw new Error("Nome do produto não pode ficar vazio.");
 
-    resultado.atualizados++;
+      const { error: varianteError } = await supabase
+        .from("produto_variantes")
+        .update({ codigo_interno: codigoInterno, nome: nomeVariacao })
+        .eq("id", id);
+      if (varianteError) {
+        throw new Error(
+          varianteError.code === "23505" ? "Código interno já está em uso." : varianteError.message,
+        );
+      }
+
+      const { error: produtoError } = await supabase
+        .from("produtos")
+        .update({ nome: nomeProduto })
+        .eq("id", produtoId);
+      if (produtoError) throw new Error(produtoError.message);
+
+      const precoTexto = (campos[idxPreco] ?? "").trim();
+      if (precoTexto) {
+        const preco = Number(precoTexto.replace(",", "."));
+        if (!Number.isFinite(preco) || preco <= 0) throw new Error("Preço inválido.");
+
+        const { error: rpcError } = await supabase.rpc("importar_preco_variante", {
+          p_variante_id: id,
+          p_preco_venda: preco,
+        });
+        if (rpcError) throw new Error(rpcError.message);
+      }
+
+      resultado.atualizados++;
+    } catch (rowError) {
+      resultado.erros.push({
+        codigo_interno: identificador,
+        mensagem: rowError instanceof Error ? rowError.message : "Erro desconhecido.",
+      });
+    }
   }
 
   if (resultado.atualizados > 0) {

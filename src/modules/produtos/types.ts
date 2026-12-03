@@ -90,7 +90,7 @@ export type LoteVariante = {
   created_at: string;
 };
 
-export type ResultadoImportacaoPrecos = {
+export type ResultadoImportacaoProdutos = {
   atualizados: number;
   naoEncontrados: string[];
   erros: { codigo_interno: string; mensagem: string }[];

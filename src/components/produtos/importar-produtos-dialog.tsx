@@ -11,13 +11,13 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { importarPrecosCsv } from "@/server/actions/produtos/exportacao";
-import type { ResultadoImportacaoPrecos } from "@/modules/produtos/types";
+import { importarProdutosCsv } from "@/server/actions/produtos/exportacao";
+import type { ResultadoImportacaoProdutos } from "@/modules/produtos/types";
 
-export function ImportarPrecosDialog() {
+export function ImportarProdutosDialog() {
   const [open, setOpen] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [resultado, setResultado] = useState<ResultadoImportacaoPrecos | null>(null);
+  const [resultado, setResultado] = useState<ResultadoImportacaoProdutos | null>(null);
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -29,10 +29,10 @@ export function ImportarPrecosDialog() {
     try {
       const formData = new FormData();
       formData.set("file", file);
-      const dados = await importarPrecosCsv(formData);
+      const dados = await importarProdutosCsv(formData);
       setResultado(dados);
       if (dados.atualizados > 0) {
-        toast.success(`${dados.atualizados} produto(s) com preço atualizado.`);
+        toast.success(`${dados.atualizados} produto(s) atualizado(s).`);
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível ler o arquivo.");
@@ -52,22 +52,25 @@ export function ImportarPrecosDialog() {
         render={
           <Button variant="outline" size="sm">
             <Upload className="size-4" />
-            Importar preços
+            Importar planilha
           </Button>
         }
       />
       <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Importar preços (CSV)</DialogTitle>
+          <DialogTitle>Importar planilha (CSV)</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4">
           <p className="text-sm text-muted-foreground">
-            Use o mesmo arquivo exportado em &quot;Exportar CSV&quot;, com a coluna{" "}
-            <span className="font-medium text-foreground">preco_venda</span> alterada. O produto é
-            encontrado pelo <span className="font-medium text-foreground">codigo_interno</span> —
-            linhas sem preço são ignoradas. Só o preço de venda é atualizado; categoria, marca e
-            código de barras do arquivo não são alterados.
+            Use o mesmo arquivo exportado em &quot;Exportar CSV&quot;. O produto é encontrado pela
+            coluna <span className="font-medium text-foreground">id_interno</span> — não edite
+            essa coluna. As colunas{" "}
+            <span className="font-medium text-foreground">
+              codigo_interno, produto, variacao e preco_venda
+            </span>{" "}
+            são atualizadas com o que estiver na planilha. Categoria, marca e código de barras do
+            arquivo são só referência e não são alterados.
           </p>
 
           <label className="flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground hover:bg-muted/50">
@@ -89,7 +92,7 @@ export function ImportarPrecosDialog() {
               {resultado.naoEncontrados.length > 0 && (
                 <div>
                   <p className="text-xs text-muted-foreground">
-                    Código interno não encontrado ({resultado.naoEncontrados.length}):
+                    Não encontrado ou id inválido ({resultado.naoEncontrados.length}):
                   </p>
                   <p className="text-xs text-destructive">
                     {resultado.naoEncontrados.join(", ")}

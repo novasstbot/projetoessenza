@@ -190,6 +190,40 @@ function NovaCompraForm({
           <ArrowLeft className="size-3.5" />
           Voltar
         </Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setReajustes((prev) => {
+                const next = { ...prev };
+                for (const item of itensAlterados) {
+                  next[item.produto.id] = { ...next[item.produto.id], usarSugestao: true };
+                }
+                return next;
+              })
+            }
+          >
+            Usar sugestão para todos
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setReajustes((prev) => {
+                const next = { ...prev };
+                for (const item of itensAlterados) {
+                  next[item.produto.id] = { ...next[item.produto.id], usarSugestao: false };
+                }
+                return next;
+              })
+            }
+          >
+            Manter preço atual para todos
+          </Button>
+        </div>
         <div className="divide-y divide-border rounded-lg border border-border">
           {itensAlterados.map((item) => {
             const decisao = reajustes[item.produto.id];

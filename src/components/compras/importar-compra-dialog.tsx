@@ -303,6 +303,40 @@ function ConferenciaStep({
           <ArrowLeft className="size-3.5" />
           Voltar
         </Button>
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setReajustes((prev) => {
+                const next = { ...prev };
+                for (const { index } of itensAlterados) {
+                  next[index] = { ...next[index], usarSugestao: true };
+                }
+                return next;
+              })
+            }
+          >
+            Usar sugestão para todos
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setReajustes((prev) => {
+                const next = { ...prev };
+                for (const { index } of itensAlterados) {
+                  next[index] = { ...next[index], usarSugestao: false };
+                }
+                return next;
+              })
+            }
+          >
+            Manter preço atual para todos
+          </Button>
+        </div>
         <div className="divide-y divide-border rounded-lg border border-border">
           {itensAlterados.map(({ linha, index, produto }) => {
             const decisao = reajustes[index];

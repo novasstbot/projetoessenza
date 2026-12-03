@@ -23,7 +23,7 @@ export default async function ComprasPage() {
     supabase
       .from("compras")
       .select(
-        "id, fornecedor_id, status, observacao, created_at, recebida_em, fornecedores(nome), itens_compra(quantidade, custo_unitario, subtotal)",
+        "id, fornecedor_id, status, observacao, created_at, recebida_em, valor_frete, fornecedores(nome), itens_compra(quantidade, custo_unitario, subtotal)",
       )
       .order("created_at", { ascending: false }),
     supabase.from("fornecedores").select("id, nome, cnpj_cpf, telefone, email, ativo").eq("ativo", true).order("nome"),

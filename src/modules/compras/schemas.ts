@@ -7,6 +7,7 @@ export const novaCompraSchema = z
     formaPagamento: z.enum(["a_vista", "a_prazo"]),
     vencimentoPagamento: z.string().optional().or(z.literal("")),
     parcelas: z.number().int().min(1).max(10),
+    valorFrete: z.number().min(0).default(0),
     itens: z
       .array(
         z.object({

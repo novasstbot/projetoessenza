@@ -12,6 +12,7 @@ export type CompraImportada = {
   fornecedorCnpjCpf: string | null;
   numeroDocumento: string | null;
   dataEmissao: string | null;
+  valorFrete: number;
   itens: ItemImportado[];
 };
 

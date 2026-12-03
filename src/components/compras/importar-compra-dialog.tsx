@@ -141,6 +141,7 @@ function ConferenciaStep({
   const [formaPagamento, setFormaPagamento] = useState<"a_vista" | "a_prazo">("a_vista");
   const [vencimentoPagamento, setVencimentoPagamento] = useState("");
   const [parcelas, setParcelas] = useState(1);
+  const [valorFrete, setValorFrete] = useState(dados.valorFrete);
   const [observacao, setObservacao] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
@@ -188,7 +189,8 @@ function ConferenciaStep({
   }
 
   const totalSemMatch = linhas.filter((l) => !l.varianteId).length;
-  const total = linhas.reduce((sum, l) => sum + l.quantidade * l.custoUnitario, 0);
+  const totalItens = linhas.reduce((sum, l) => sum + l.quantidade * l.custoUnitario, 0);
+  const total = totalItens + valorFrete;
 
   async function handleConfirmar() {
     if (!fornecedorId) {
@@ -218,6 +220,7 @@ function ConferenciaStep({
         formaPagamento,
         vencimentoPagamento,
         parcelas,
+        valorFrete,
         itens: linhas.map((l) => ({
           variante_id: l.varianteId,
           quantidade: l.quantidade,
@@ -422,6 +425,16 @@ function ConferenciaStep({
         </div>
       )}
 
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <Label>Frete (opcional)</Label>
+          <CurrencyInput value={valorFrete} onChange={setValorFrete} />
+          {dados.valorFrete > 0 && (
+            <p className="text-xs text-muted-foreground">Detectado na nota — confira se bate.</p>
+          )}
+        </div>
+      </div>
+
       <div className="space-y-1.5">
         <Label>Observação (opcional)</Label>
         <Input
@@ -431,9 +444,21 @@ function ConferenciaStep({
         />
       </div>
 
-      <div className="flex items-center justify-between border-t border-border pt-3 text-sm font-medium text-foreground">
-        <span>Total</span>
-        <span>{formatCurrency(total)}</span>
+      <div className="space-y-1 border-t border-border pt-3 text-sm">
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Produtos</span>
+          <span>{formatCurrency(totalItens)}</span>
+        </div>
+        {valorFrete > 0 && (
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span>Frete</span>
+            <span>{formatCurrency(valorFrete)}</span>
+          </div>
+        )}
+        <div className="flex items-center justify-between font-medium text-foreground">
+          <span>Total da nota</span>
+          <span>{formatCurrency(total)}</span>
+        </div>
       </div>
 
       <Button onClick={handleConfirmar} disabled={submitting || carregandoMatch} className="w-full">

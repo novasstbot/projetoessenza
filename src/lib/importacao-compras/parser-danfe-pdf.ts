@@ -42,6 +42,7 @@ export function parsear(texto: string): CompraImportada {
   const cnpjMatch = texto.match(/CNPJ\s*\n?\s*(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})/);
   const numeroMatch = texto.match(/N[ºo°]\s*([\d.]+)/i);
   const dataMatch = texto.match(/DATA DA EMISSÃO\s*\n(\d{2})\/(\d{2})\/(\d{4})/i);
+  const freteMatch = texto.match(/VALOR DO FRETE\s*\n\s*([\d.,]+)/i);
 
   const inicioProdutos = texto.search(/DADOS DOS PRODUTOS\s*\/\s*SERVIÇOS/i);
   const blocoBruto = inicioProdutos >= 0 ? texto.slice(inicioProdutos) : texto;
@@ -74,6 +75,7 @@ export function parsear(texto: string): CompraImportada {
     fornecedorCnpjCpf: cnpjMatch?.[1] ?? null,
     numeroDocumento: numeroMatch?.[1]?.replace(/\./g, "") ?? null,
     dataEmissao: dataMatch ? `${dataMatch[3]}-${dataMatch[2]}-${dataMatch[1]}` : null,
+    valorFrete: freteMatch ? parseNumeroBr(freteMatch[1]) : 0,
     itens,
   };
 }

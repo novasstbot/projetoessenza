@@ -39,6 +39,7 @@ export function parsear(texto: string): CompraImportada {
   const emit = infNFe.emit ?? {};
   const ide = infNFe.ide ?? {};
   const dets: DetXml[] = infNFe.det ?? [];
+  const icmsTot = infNFe.total?.ICMSTot ?? {};
 
   const cnpjCpf: string | undefined = emit.CNPJ ?? emit.CPF;
   const dataEmissaoBruta: string | undefined = ide.dhEmi ?? ide.dEmi;
@@ -61,6 +62,7 @@ export function parsear(texto: string): CompraImportada {
     fornecedorCnpjCpf: cnpjCpf ?? null,
     numeroDocumento: ide.nNF != null ? String(ide.nNF) : null,
     dataEmissao: dataEmissaoBruta ? dataEmissaoBruta.slice(0, 10) : null,
+    valorFrete: Number(icmsTot.vFrete ?? 0),
     itens,
   };
 }

@@ -19,6 +19,7 @@ export async function criarCompra(values: NovaCompraValues) {
       forma_pagamento: parsed.formaPagamento,
       vencimento_pagamento: parsed.vencimentoPagamento || null,
       parcelas: parsed.formaPagamento === "a_prazo" ? parsed.parcelas : 1,
+      valor_frete: parsed.valorFrete,
       user_id: profile.id,
     })
     .select("id")
@@ -63,7 +64,7 @@ export async function getDetalhesCompra(compraId: string) {
   const { data, error } = await supabase
     .from("compras")
     .select(
-      "id, status, observacao, created_at, recebida_em, forma_pagamento, vencimento_pagamento, parcelas, fornecedores(nome, cnpj_cpf), itens_compra(quantidade, custo_unitario, subtotal, produto_variantes(nome, codigo_interno, produtos(nome)))",
+      "id, status, observacao, created_at, recebida_em, forma_pagamento, vencimento_pagamento, parcelas, valor_frete, fornecedores(nome, cnpj_cpf), itens_compra(quantidade, custo_unitario, subtotal, produto_variantes(nome, codigo_interno, produtos(nome)))",
     )
     .eq("id", compraId)
     .single();

@@ -48,6 +48,7 @@ function NovaCompraForm({
   const [formaPagamento, setFormaPagamento] = useState<"a_vista" | "a_prazo">("a_vista");
   const [vencimentoPagamento, setVencimentoPagamento] = useState("");
   const [parcelas, setParcelas] = useState(1);
+  const [valorFrete, setValorFrete] = useState(0);
   const [items, setItems] = useState<Item[]>([]);
   const [term, setTerm] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -83,7 +84,8 @@ function NovaCompraForm({
     setItems((prev) => prev.filter((i) => i.produto.id !== produtoId));
   }
 
-  const total = items.reduce((sum, i) => sum + i.quantidade * i.custo_unitario, 0);
+  const totalItens = items.reduce((sum, i) => sum + i.quantidade * i.custo_unitario, 0);
+  const total = totalItens + valorFrete;
 
   async function handleSubmit() {
     if (!fornecedorId) {
@@ -107,6 +109,7 @@ function NovaCompraForm({
         formaPagamento,
         vencimentoPagamento,
         parcelas,
+        valorFrete,
         itens: items.map((i) => ({
           variante_id: i.produto.id,
           quantidade: i.quantidade,
@@ -255,14 +258,33 @@ function NovaCompraForm({
         </div>
       )}
 
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-1.5">
+          <Label>Frete (opcional)</Label>
+          <CurrencyInput value={valorFrete} onChange={setValorFrete} />
+        </div>
+      </div>
+
       <div className="space-y-1.5">
         <Label>Observação (opcional)</Label>
         <Input value={observacao} onChange={(e) => setObservacao(e.target.value)} />
       </div>
 
-      <div className="flex items-center justify-between border-t border-border pt-3 text-sm font-medium text-foreground">
-        <span>Total</span>
-        <span>{formatCurrency(total)}</span>
+      <div className="space-y-1 border-t border-border pt-3 text-sm">
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Produtos</span>
+          <span>{formatCurrency(totalItens)}</span>
+        </div>
+        {valorFrete > 0 && (
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span>Frete</span>
+            <span>{formatCurrency(valorFrete)}</span>
+          </div>
+        )}
+        <div className="flex items-center justify-between font-medium text-foreground">
+          <span>Total</span>
+          <span>{formatCurrency(total)}</span>
+        </div>
       </div>
 
       <Button onClick={handleSubmit} disabled={submitting} className="w-full">

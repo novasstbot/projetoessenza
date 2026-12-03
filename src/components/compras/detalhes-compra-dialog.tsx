@@ -60,7 +60,8 @@ function Conteudo({ compraId }: { compraId: string }) {
     );
   }
 
-  const total = detalhes.itens_compra.reduce((sum, i) => sum + i.subtotal, 0);
+  const totalItens = detalhes.itens_compra.reduce((sum, i) => sum + i.subtotal, 0);
+  const total = totalItens + detalhes.valor_frete;
 
   return (
     <div className="space-y-4">
@@ -120,9 +121,21 @@ function Conteudo({ compraId }: { compraId: string }) {
         ))}
       </div>
 
-      <div className="flex items-center justify-between border-t border-border pt-3 text-sm font-medium text-foreground">
-        <span>Total</span>
-        <span>{formatCurrency(total)}</span>
+      <div className="space-y-1 border-t border-border pt-3 text-sm">
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span>Produtos</span>
+          <span>{formatCurrency(totalItens)}</span>
+        </div>
+        {detalhes.valor_frete > 0 && (
+          <div className="flex items-center justify-between text-muted-foreground">
+            <span>Frete</span>
+            <span>{formatCurrency(detalhes.valor_frete)}</span>
+          </div>
+        )}
+        <div className="flex items-center justify-between font-medium text-foreground">
+          <span>Total</span>
+          <span>{formatCurrency(total)}</span>
+        </div>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ export type Compra = {
   observacao: string | null;
   created_at: string;
   recebida_em: string | null;
+  valor_frete: number;
   fornecedores: { nome: string } | null;
   itens_compra: { quantidade: number; custo_unitario: number; subtotal: number }[];
 };
@@ -20,6 +21,7 @@ export type DetalhesCompra = {
   forma_pagamento: "a_vista" | "a_prazo";
   vencimento_pagamento: string | null;
   parcelas: number;
+  valor_frete: number;
   fornecedores: { nome: string; cnpj_cpf: string | null } | null;
   itens_compra: {
     quantidade: number;

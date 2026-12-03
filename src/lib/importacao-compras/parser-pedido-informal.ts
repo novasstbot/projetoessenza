@@ -36,6 +36,7 @@ export function parsear(texto: string): CompraImportada {
     fornecedorCnpjCpf: null,
     numeroDocumento: numeroMatch?.[1] ?? null,
     dataEmissao,
+    valorFrete: 0,
     itens,
   };
 }

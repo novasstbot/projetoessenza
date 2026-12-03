@@ -82,7 +82,8 @@ export function ComprasTable({ compras, canManage }: { compras: Compra[]; canMan
             </tr>
           ) : (
             compras.map((compra) => {
-              const total = compra.itens_compra.reduce((sum, i) => sum + i.subtotal, 0);
+              const total =
+                compra.itens_compra.reduce((sum, i) => sum + i.subtotal, 0) + compra.valor_frete;
               return (
                 <tr key={compra.id}>
                   <td className="px-4 py-2.5 font-medium text-foreground">

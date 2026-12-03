@@ -63,6 +63,7 @@ function NovaCompraForm({
   const [contaFinanceiraId, setContaFinanceiraId] = useState(contas[0]?.id ?? "");
   const [items, setItems] = useState<Item[]>([]);
   const [term, setTerm] = useState("");
+  const [filtroItens, setFiltroItens] = useState("");
   const [submitting, setSubmitting] = useState(false);
   // Sem Dialog aninhado: a tela de reajuste de preço troca o conteúdo do
   // mesmo diálogo em vez de abrir outro por cima.
@@ -102,6 +103,15 @@ function NovaCompraForm({
 
   const totalItens = items.reduce((sum, i) => sum + i.quantidade * i.custo_unitario, 0);
   const total = totalItens + valorFrete;
+
+  const termoItens = filtroItens.trim().toLowerCase();
+  const itemsExibidos = termoItens
+    ? items.filter((i) =>
+        `${i.produto.produto_nome} ${i.produto.nome} ${i.produto.codigo_interno}`
+          .toLowerCase()
+          .includes(termoItens),
+      )
+    : items;
 
   // Só conta como "alteração" quando o produto já tinha custo > 0 — produto
   // novo (primeira compra) segue a regra padrão de margem, sem alerta.
@@ -343,9 +353,26 @@ function NovaCompraForm({
         )}
       </div>
 
+      {items.length > 1 && (
+        <div className="relative">
+          <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            value={filtroItens}
+            onChange={(e) => setFiltroItens(e.target.value)}
+            placeholder="Filtrar itens já adicionados"
+            className="pl-8"
+          />
+        </div>
+      )}
+
       {items.length > 0 && (
         <div className="divide-y divide-border rounded-lg border border-border">
-          {items.map((item) => (
+          {itemsExibidos.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+              Nenhum item adicionado bate com o filtro.
+            </p>
+          ) : (
+            itemsExibidos.map((item) => (
             <div key={item.produto.id} className="flex items-center gap-2 p-2.5">
               <span className="flex-1 truncate text-sm text-foreground">{item.produto.nome}</span>
               <IntegerInput
@@ -370,7 +397,8 @@ function NovaCompraForm({
                 <Trash2 className="size-3.5 text-destructive" />
               </Button>
             </div>
-          ))}
+            ))
+          )}
         </div>
       )}
 

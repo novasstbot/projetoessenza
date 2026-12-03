@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Upload, FileUp, Plus, AlertTriangle, ArrowLeft } from "lucide-react";
+import { Upload, FileUp, Plus, AlertTriangle, ArrowLeft, Search } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -147,6 +147,7 @@ function ConferenciaStep({
   );
   const [carregandoMatch, setCarregandoMatch] = useState(true);
   const [produtoRapidoIndex, setProdutoRapidoIndex] = useState<number | null>(null);
+  const [filtroLinhas, setFiltroLinhas] = useState("");
 
   const [formaPagamento, setFormaPagamento] = useState<"a_vista" | "a_prazo">("a_vista");
   const [vencimentoPagamento, setVencimentoPagamento] = useState("");
@@ -202,6 +203,17 @@ function ConferenciaStep({
   const totalSemMatch = linhas.filter((l) => !l.varianteId).length;
   const totalItens = linhas.reduce((sum, l) => sum + l.quantidade * l.custoUnitario, 0);
   const total = totalItens + valorFrete;
+
+  const termoLinhas = filtroLinhas.trim().toLowerCase();
+  const linhasExibidas = linhas
+    .map((linha, index) => ({ linha, index }))
+    .filter(({ linha }) => {
+      if (!termoLinhas) return true;
+      const produtoCasado = produtosLista.find((p) => p.id === linha.varianteId);
+      const alvo = `${linha.descricaoFornecedor} ${produtoCasado?.produto_nome ?? ""} ${produtoCasado?.nome ?? ""}`
+        .toLowerCase();
+      return alvo.includes(termoLinhas);
+    });
 
   // Só conta como "alteração" quando o produto já tinha custo > 0 — produto
   // novo (primeira compra) segue a regra padrão de margem, sem alerta.
@@ -482,8 +494,24 @@ function ConferenciaStep({
             </span>
           )}
         </div>
+        {linhas.length > 1 && (
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={filtroLinhas}
+              onChange={(e) => setFiltroLinhas(e.target.value)}
+              placeholder="Filtrar itens por nome do produto"
+              className="pl-8"
+            />
+          </div>
+        )}
         <div className="divide-y divide-border rounded-lg border border-border">
-          {linhas.map((linha, index) => (
+          {linhasExibidas.length === 0 ? (
+            <p className="px-3 py-6 text-center text-sm text-muted-foreground">
+              Nenhum item bate com o filtro.
+            </p>
+          ) : (
+          linhasExibidas.map(({ linha, index }) => (
             <div
               key={index}
               className={`space-y-2 p-2.5 ${!linha.varianteId && !carregandoMatch ? "bg-destructive/5" : ""}`}
@@ -537,7 +565,8 @@ function ConferenciaStep({
                 </Button>
               )}
             </div>
-          ))}
+          ))
+          )}
         </div>
       </div>
 

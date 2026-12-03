@@ -39,6 +39,8 @@ export async function createFornecedor(values: FornecedorFormValues) {
   });
 
   revalidatePath("/fornecedores");
+
+  return data.id as string;
 }
 
 export async function updateFornecedor(id: string, values: FornecedorFormValues) {

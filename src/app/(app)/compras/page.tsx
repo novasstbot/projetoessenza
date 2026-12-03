@@ -1,6 +1,7 @@
 import { PageHeader } from "@/components/layout/page-header";
 import { ComprasList } from "@/components/compras/compras-list";
 import { NovaCompraDialog } from "@/components/compras/nova-compra-dialog";
+import { ImportarCompraDialog } from "@/components/compras/importar-compra-dialog";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelacao } from "@/lib/supabase/relations";
 import { getProfile } from "@/server/auth/session";
@@ -11,7 +12,14 @@ export default async function ComprasPage() {
   const canManage =
     profile?.role === "admin" || profile?.role === "gerente" || profile?.role === "estoquista";
 
-  const [{ data: compras }, { data: fornecedores }, { data: produtos }] = await Promise.all([
+  const [
+    { data: compras },
+    { data: fornecedores },
+    { data: produtos },
+    { data: categorias },
+    { data: marcas },
+    { data: linhas },
+  ] = await Promise.all([
     supabase
       .from("compras")
       .select(
@@ -25,6 +33,9 @@ export default async function ComprasPage() {
       .eq("ativo", true)
       .eq("produtos.ativo", true)
       .order("nome"),
+    supabase.from("categorias").select("id, nome").order("nome"),
+    supabase.from("marcas").select("id, nome").order("nome"),
+    supabase.from("produto_linhas").select("id, nome").order("nome"),
   ]);
 
   const produtosCompra = (produtos ?? []).map((v) => ({
@@ -42,7 +53,16 @@ export default async function ComprasPage() {
         description="Pedidos de compra e recebimento de mercadorias — recebido dá entrada automática no estoque."
         actions={
           canManage && (
-            <NovaCompraDialog fornecedores={fornecedores ?? []} produtos={produtosCompra} />
+            <div className="flex gap-2">
+              <ImportarCompraDialog
+                fornecedores={fornecedores ?? []}
+                produtos={produtosCompra}
+                categorias={categorias ?? []}
+                marcas={marcas ?? []}
+                linhas={linhas ?? []}
+              />
+              <NovaCompraDialog fornecedores={fornecedores ?? []} produtos={produtosCompra} />
+            </div>
           )
         }
       />

@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { Plus } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -29,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { createProduto } from "@/server/actions/produtos/products";
+import { createMarca } from "@/server/actions/produtos/taxonomies";
 import { produtoRapidoSchema, type ProdutoRapidoFormValues } from "@/modules/produtos/schemas";
 import type { Categoria, Linha, Marca } from "@/modules/produtos/types";
 
@@ -59,6 +61,12 @@ export function ProdutoRapidoModal({
   eanInicial: string | null;
   onCreated: (varianteId: string, nome: string, codigoInterno: string, custo: number) => void;
 }) {
+  const [marcasCriadas, setMarcasCriadas] = useState<Marca[]>([]);
+  const marcasExibidas = [...marcas, ...marcasCriadas];
+  const [criandoMarca, setCriandoMarca] = useState(false);
+  const [novaMarcaNome, setNovaMarcaNome] = useState("");
+  const [salvandoMarca, setSalvandoMarca] = useState(false);
+
   const form = useForm<ProdutoRapidoFormValues>({
     resolver: zodResolver(produtoRapidoSchema),
     defaultValues: {
@@ -96,6 +104,26 @@ export function ProdutoRapidoModal({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, nomeInicial, custoInicial, eanInicial]);
+
+  async function handleCriarMarca() {
+    if (novaMarcaNome.trim().length < 2) {
+      toast.error("Informe o nome da marca.");
+      return;
+    }
+    setSalvandoMarca(true);
+    try {
+      const id = await createMarca({ nome: novaMarcaNome.trim() });
+      setMarcasCriadas((prev) => [...prev, { id, nome: novaMarcaNome.trim() }]);
+      form.setValue("marca_id", id);
+      setNovaMarcaNome("");
+      setCriandoMarca(false);
+      toast.success("Marca criada.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível criar a marca.");
+    } finally {
+      setSalvandoMarca(false);
+    }
+  }
 
   async function onSubmit(values: ProdutoRapidoFormValues) {
     try {
@@ -202,27 +230,57 @@ export function ProdutoRapidoModal({
                 name="marca_id"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Marca</FormLabel>
-                    <Select
-                      value={field.value || NONE}
-                      onValueChange={(value) => field.onChange(value === NONE ? "" : value)}
-                    >
-                      <FormControl>
-                        <SelectTrigger className="w-full">
-                          <SelectValue>
-                            {() => marcas.find((m) => m.id === field.value)?.nome ?? "Nenhuma"}
-                          </SelectValue>
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value={NONE}>Nenhuma</SelectItem>
-                        {marcas.map((m) => (
-                          <SelectItem key={m.id} value={m.id}>
-                            {m.nome}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <div className="flex items-center justify-between">
+                      <FormLabel>Marca</FormLabel>
+                      <button
+                        type="button"
+                        aria-label="Cadastrar marca"
+                        onClick={() => setCriandoMarca((v) => !v)}
+                        className="text-muted-foreground hover:text-foreground"
+                      >
+                        <Plus className="size-3.5" />
+                      </button>
+                    </div>
+                    {criandoMarca ? (
+                      <div className="flex gap-1">
+                        <Input
+                          value={novaMarcaNome}
+                          onChange={(e) => setNovaMarcaNome(e.target.value)}
+                          placeholder="Nome da marca"
+                          className="h-8"
+                          onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleCriarMarca())}
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={salvandoMarca}
+                          onClick={handleCriarMarca}
+                        >
+                          OK
+                        </Button>
+                      </div>
+                    ) : (
+                      <Select
+                        value={field.value || NONE}
+                        onValueChange={(value) => field.onChange(value === NONE ? "" : value)}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="w-full">
+                            <SelectValue>
+                              {() => marcasExibidas.find((m) => m.id === field.value)?.nome ?? "Nenhuma"}
+                            </SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value={NONE}>Nenhuma</SelectItem>
+                          {marcasExibidas.map((m) => (
+                            <SelectItem key={m.id} value={m.id}>
+                              {m.nome}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}

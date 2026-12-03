@@ -13,7 +13,11 @@ async function createTaxonomy(
   const parsed = taxonomySchema.parse(values);
 
   const supabase = await createClient();
-  const { error } = await supabase.from(table).insert({ nome: parsed.nome });
+  const { data, error } = await supabase
+    .from(table)
+    .insert({ nome: parsed.nome })
+    .select("id")
+    .single();
 
   if (error) {
     throw new Error(error.code === "23505" ? "Esse nome já existe." : error.message);
@@ -23,9 +27,12 @@ async function createTaxonomy(
     user_id: profile.id,
     action: "create",
     entity: table,
+    entity_id: data.id,
   });
 
   revalidatePath("/produtos");
+
+  return data.id as string;
 }
 
 async function deleteTaxonomy(table: "categorias" | "marcas" | "produto_linhas", id: string) {

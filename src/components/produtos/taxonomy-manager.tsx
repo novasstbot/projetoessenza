@@ -33,7 +33,7 @@ function TaxonomyList<T extends { id: string; nome: string }>({
 }: {
   label: string;
   items: T[];
-  onCreate: (nome: string) => Promise<void>;
+  onCreate: (nome: string) => Promise<unknown>;
   onDelete: (id: string) => Promise<void>;
   renderExtra?: (item: T) => ReactNode;
 }) {

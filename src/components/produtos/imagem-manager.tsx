@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Star, Trash2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { urlImagem } from "@/lib/produtos/imagem";
+import { ImagemLightbox } from "@/components/produtos/imagem-lightbox";
 import {
   uploadImagem,
   removeImagem,
@@ -78,8 +79,9 @@ export function ImagemManager({
             key={imagem.id}
             className="group relative size-20 overflow-hidden rounded-lg border border-border"
           >
-            <img
-              src={urlImagem(imagem.path_thumb)}
+            <ImagemLightbox
+              thumbSrc={urlImagem(imagem.path_thumb)}
+              fullSrc={urlImagem(imagem.path_medium)}
               alt=""
               className="size-full object-contain"
             />

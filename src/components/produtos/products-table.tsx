@@ -16,7 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toggleProdutoAtivo } from "@/server/actions/produtos/products";
-import { resolverThumb } from "@/lib/produtos/imagem";
+import { resolverThumb, resolverMedium } from "@/lib/produtos/imagem";
+import { ImagemLightbox } from "@/components/produtos/imagem-lightbox";
 import { SortableTh, toggleSort, type SortState } from "@/components/ui/sortable-th";
 import type { Categoria, Marca, ProdutoComVariantes } from "@/modules/produtos/types";
 
@@ -217,12 +218,20 @@ export function ProductsTable({
                 const variante = produto.produto_variantes[0];
                 const codigoEan = variante?.produto_codigos_barra.find((c) => c.principal)?.codigo;
                 const thumb = resolverThumb(variante, produto, produto.categorias);
+                const medium = resolverMedium(variante, produto, produto.categorias);
                 return (
                   <tr key={produto.id} className={!produto.ativo ? "opacity-60" : undefined}>
                     <td className="px-4 py-2.5 font-medium text-foreground">
                       <div className="flex items-center gap-2">
                         <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted">
-                          {thumb && <img src={thumb} alt="" className="size-full object-contain" />}
+                          {thumb && (
+                            <ImagemLightbox
+                              thumbSrc={thumb}
+                              fullSrc={medium ?? thumb}
+                              alt={produto.nome}
+                              className="size-full object-contain"
+                            />
+                          )}
                         </div>
                         <span>
                           {produto.nome}

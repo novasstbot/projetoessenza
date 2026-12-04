@@ -19,7 +19,7 @@ export async function getVendasPeriodo() {
   const { data, error } = await supabase
     .from("vendas")
     .select(
-      "id, total, desconto, status, created_at, customers(id, full_name), itens_venda(quantidade, preco_unitario, subtotal, produto_variantes(nome)), venda_pagamentos(valor, formas_pagamento(nome))",
+      "id, total, desconto, status, created_at, customers(id, full_name), itens_venda(quantidade, preco_unitario, custo_unitario, subtotal, produto_variantes(nome)), venda_pagamentos(valor, formas_pagamento(nome))",
     )
     .gte("created_at", dozeMesesAtras())
     .order("created_at", { ascending: false });
@@ -85,6 +85,39 @@ export async function getEstoqueAtualDetalhado() {
   if (variantesError) throw new Error(variantesError.message);
   if (estoqueError) throw new Error(estoqueError.message);
 
+  const varianteIds = (variantes ?? []).map((v) => v.id);
+  const { data: lotes, error: lotesError } =
+    varianteIds.length > 0
+      ? await supabase
+          .from("lotes_estoque")
+          .select("variante_id, quantidade_restante, custo_unitario, preco_venda")
+          .in("variante_id", varianteIds)
+          .order("created_at", { ascending: true })
+      : { data: [], error: null };
+  if (lotesError) throw new Error(lotesError.message);
+
+  // Mesma lógica de numeração/filtro usada em /estoque: numera na ordem de
+  // criação (1 = mais antigo, nunca renumera) e só mantém lotes com saldo.
+  const lotesAtivosPorVariante = new Map<
+    string,
+    { numero: number; quantidade_restante: number; custo_unitario: number; preco_venda: number }[]
+  >();
+  const contadorPorVariante = new Map<string, number>();
+  for (const lote of lotes ?? []) {
+    const numero = (contadorPorVariante.get(lote.variante_id) ?? 0) + 1;
+    contadorPorVariante.set(lote.variante_id, numero);
+    if (lote.quantidade_restante > 0) {
+      const lista = lotesAtivosPorVariante.get(lote.variante_id) ?? [];
+      lista.push({
+        numero,
+        quantidade_restante: lote.quantidade_restante,
+        custo_unitario: lote.custo_unitario,
+        preco_venda: lote.preco_venda,
+      });
+      lotesAtivosPorVariante.set(lote.variante_id, lista);
+    }
+  }
+
   const quantidadePorVariante = new Map(
     (estoqueAtual ?? []).map((item) => [item.variante_id, item.quantidade_atual]),
   );
@@ -107,6 +140,7 @@ export async function getEstoqueAtualDetalhado() {
         { produto_imagens: produtoDaVariante?.produto_imagens ?? [] },
         unwrapRelacao(produtoDaVariante?.categorias),
       ),
+      lotes: lotesAtivosPorVariante.get(v.id) ?? [],
     };
   });
 }

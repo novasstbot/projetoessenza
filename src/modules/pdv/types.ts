@@ -36,6 +36,7 @@ export type ClientePdv = {
 export type ItemVendaCaixa = {
   quantidade: number;
   preco_unitario: number;
+  custo_unitario: number;
   subtotal: number;
   produto_variantes: { nome: string } | null;
 };

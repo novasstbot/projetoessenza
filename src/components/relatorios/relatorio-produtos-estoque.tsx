@@ -46,12 +46,23 @@ export function RelatorioProdutosEstoque({
 }) {
   const [relatorio, setRelatorio] = useState<Relatorio>("situacao");
 
+  // Soma por lote (não quantidade_atual × custo do lote vigente) porque uma
+  // variação pode ter mais de um lote ativo com custo/preço diferentes — só
+  // somando lote a lote o valor reflete o que está realmente imobilizado.
   const valorTotalEstoqueCusto = useMemo(
-    () => produtos.reduce((sum, p) => sum + p.custo * p.quantidade_atual, 0),
+    () =>
+      produtos.reduce(
+        (sum, p) => sum + p.lotes.reduce((s, l) => s + l.custo_unitario * l.quantidade_restante, 0),
+        0,
+      ),
     [produtos],
   );
   const valorTotalEstoqueVenda = useMemo(
-    () => produtos.reduce((sum, p) => sum + p.preco_venda * p.quantidade_atual, 0),
+    () =>
+      produtos.reduce(
+        (sum, p) => sum + p.lotes.reduce((s, l) => s + l.preco_venda * l.quantidade_restante, 0),
+        0,
+      ),
     [produtos],
   );
 
@@ -103,7 +114,7 @@ export function RelatorioProdutosEstoque({
                     {formatCurrency(valorTotalEstoqueCusto)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    Custo de aquisição × quantidade atual
+                    Soma de custo × saldo de cada lote ativo
                   </p>
                 </div>
               </CardContent>
@@ -116,7 +127,9 @@ export function RelatorioProdutosEstoque({
                   <p className="text-xl font-semibold text-foreground">
                     {formatCurrency(valorTotalEstoqueVenda)}
                   </p>
-                  <p className="text-xs text-muted-foreground">Preço de venda × quantidade atual</p>
+                  <p className="text-xs text-muted-foreground">
+                    Soma de preço × saldo de cada lote ativo
+                  </p>
                 </div>
               </CardContent>
             </Card>

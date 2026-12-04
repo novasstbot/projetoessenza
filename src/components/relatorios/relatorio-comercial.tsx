@@ -147,25 +147,19 @@ export function RelatorioComercial({
     () => new Map(produtos.map((p) => [p.nome, p.imagem_thumb ?? null])),
     [produtos],
   );
-  const margemPorNome = useMemo(
-    () =>
-      new Map(
-        produtos.map((p) => [
-          p.nome,
-          p.preco_venda > 0 ? ((p.preco_venda - p.custo) / p.preco_venda) * 100 : null,
-        ]),
-      ),
-    [produtos],
-  );
-
   const vendasConcluidas = useMemo(() => vendas.filter((v) => v.status === "concluida"), [vendas]);
 
   // --- Mais e menos vendidos (produto) ---
   const [rangeVendidos, setRangeVendidos] = useState<DateRange>(null);
   const [ordemVendidos, setOrdemVendidos] = useState<"desc" | "asc">("desc");
   const [visualizacaoVendidos, setVisualizacaoVendidos] = useState<"lista" | "cards">("lista");
-  const ranqueamentoProdutos = useMemo(() => {
+  // Margem calculada com o custo gravado em cada venda (itens_venda.custo_unitario,
+  // o custo real do lote FIFO consumido naquele momento) — não com o custo/preço
+  // atual do catálogo, que só reflete o lote vigente hoje e distorceria vendas
+  // de períodos passados.
+  const { ranqueamentoProdutos, margemVendidosPorNome } = useMemo(() => {
     const porProduto = new Map<string, Ranking>();
+    const custoPorProduto = new Map<string, number>();
     for (const venda of vendasConcluidas) {
       if (!dentroDoRange(venda.created_at, rangeVendidos)) continue;
       for (const item of venda.itens_venda) {
@@ -174,11 +168,21 @@ export function RelatorioComercial({
         atual.quantidade += item.quantidade;
         atual.valor += item.subtotal;
         porProduto.set(nome, atual);
+        custoPorProduto.set(
+          nome,
+          (custoPorProduto.get(nome) ?? 0) + item.custo_unitario * item.quantidade,
+        );
       }
     }
     const lista = Array.from(porProduto.values());
     lista.sort((a, b) => (ordemVendidos === "desc" ? b.quantidade - a.quantidade : a.quantidade - b.quantidade));
-    return lista;
+    const margem = new Map(
+      lista.map((l) => [
+        l.label,
+        l.valor > 0 ? ((l.valor - (custoPorProduto.get(l.label) ?? 0)) / l.valor) * 100 : null,
+      ]),
+    );
+    return { ranqueamentoProdutos: lista, margemVendidosPorNome: margem };
   }, [vendasConcluidas, rangeVendidos, ordemVendidos]);
 
   // --- Margem (melhores/piores) ---
@@ -370,7 +374,7 @@ export function RelatorioComercial({
               colunaPrincipal="Produto"
               vazio="Nenhuma venda nesse período."
               imagemPorNome={imagemPorNome}
-              margemPorNome={margemPorNome}
+              margemPorNome={margemVendidosPorNome}
             />
           ) : (
             <RankingCards
@@ -469,6 +473,10 @@ export function RelatorioComercial({
 
       {relatorio === "margem" && (
         <div className="space-y-4">
+          <p className="text-xs text-muted-foreground">
+            Margem do catálogo hoje (custo do lote vigente) — não é a margem realizada em vendas
+            passadas. Pra isso, veja a margem em &quot;Mais e menos vendidos&quot;.
+          </p>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />

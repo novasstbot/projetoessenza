@@ -549,7 +549,7 @@ function ConferenciaStep({
                   />
                 </div>
               </div>
-              {!linha.varianteId && !carregandoMatch && (
+              {!carregandoMatch && (
                 <Button
                   type="button"
                   variant="outline"
@@ -561,7 +561,7 @@ function ConferenciaStep({
                   }}
                 >
                   <Plus className="size-3.5" />
-                  Cadastrar produto
+                  {linha.varianteId ? "Produto errado? Cadastrar novo" : "Cadastrar produto"}
                 </Button>
               )}
             </div>

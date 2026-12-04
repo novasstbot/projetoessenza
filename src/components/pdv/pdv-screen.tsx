@@ -29,6 +29,8 @@ export function PdvScreen({
   clientes,
   caixaId,
   caixaAbertoEm,
+  valorAbertura,
+  saldoCofreNaAbertura,
   esperado,
   contasSuprimento,
 }: {
@@ -38,6 +40,8 @@ export function PdvScreen({
   clientes: ClientePdv[];
   caixaId: string;
   caixaAbertoEm: string;
+  valorAbertura: number;
+  saldoCofreNaAbertura: number | null;
   esperado: number;
   contasSuprimento: ContaFinanceira[];
 }) {
@@ -113,7 +117,12 @@ export function PdvScreen({
             </span>
             <div className="flex items-center gap-1.5">
               <VendasCaixaDialog caixaId={caixaId} />
-              <FechamentoDialog caixaId={caixaId} esperado={esperado} />
+              <FechamentoDialog
+                caixaId={caixaId}
+                esperado={esperado}
+                valorAbertura={valorAbertura}
+                saldoCofreNaAbertura={saldoCofreNaAbertura}
+              />
             </div>
           </div>
 

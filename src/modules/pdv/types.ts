@@ -61,5 +61,6 @@ export type Caixa = {
   id: string;
   status: "aberto" | "fechado";
   valor_abertura: number;
+  saldo_cofre_na_abertura: number | null;
   aberto_em: string;
 };

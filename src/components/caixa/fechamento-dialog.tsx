@@ -26,10 +26,14 @@ function formatCurrency(value: number) {
 function FechamentoForm({
   caixaId,
   esperado,
+  valorAbertura,
+  saldoCofreNaAbertura,
   onSuccess,
 }: {
   caixaId: string;
   esperado: number;
+  valorAbertura: number;
+  saldoCofreNaAbertura: number | null;
   onSuccess: () => void;
 }) {
   const router = useRouter();
@@ -71,6 +75,14 @@ function FechamentoForm({
 
   return (
     <div className="space-y-4">
+      {saldoCofreNaAbertura !== null && valorAbertura > saldoCofreNaAbertura && (
+        <div className="rounded-lg bg-rose/40 p-3 text-sm text-foreground">
+          <p className="mb-0.5 text-xs font-medium text-muted-foreground">Atenção ao Cofre</p>
+          Este caixa foi aberto com {formatCurrency(valorAbertura)}, porém o Cofre tinha saldo de{" "}
+          {formatCurrency(saldoCofreNaAbertura)} antes dessa abertura. Ajuste o valor do Cofre.
+        </div>
+      )}
+
       <div className="flex gap-1">
         <Button
           type="button"
@@ -150,7 +162,17 @@ function FechamentoForm({
   );
 }
 
-export function FechamentoDialog({ caixaId, esperado }: { caixaId: string; esperado: number }) {
+export function FechamentoDialog({
+  caixaId,
+  esperado,
+  valorAbertura,
+  saldoCofreNaAbertura,
+}: {
+  caixaId: string;
+  esperado: number;
+  valorAbertura: number;
+  saldoCofreNaAbertura: number | null;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -168,7 +190,13 @@ export function FechamentoDialog({ caixaId, esperado }: { caixaId: string; esper
           <DialogTitle>Fechar caixa</DialogTitle>
         </DialogHeader>
         {open && (
-          <FechamentoForm caixaId={caixaId} esperado={esperado} onSuccess={() => setOpen(false)} />
+          <FechamentoForm
+            caixaId={caixaId}
+            esperado={esperado}
+            valorAbertura={valorAbertura}
+            saldoCofreNaAbertura={saldoCofreNaAbertura}
+            onSuccess={() => setOpen(false)}
+          />
         )}
       </DialogContent>
     </Dialog>

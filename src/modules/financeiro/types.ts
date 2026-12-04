@@ -44,7 +44,9 @@ export type MovimentacaoCategoria =
   | "pagamento"
   | "recebimento"
   | "aporte"
-  | "retirada_socio";
+  | "retirada_socio"
+  | "abertura"
+  | "fechamento";
 
 export const movimentacaoCategoriaLabels: Record<MovimentacaoCategoria, string> = {
   venda: "Venda",
@@ -58,6 +60,8 @@ export const movimentacaoCategoriaLabels: Record<MovimentacaoCategoria, string> 
   recebimento: "Recebimento",
   aporte: "Aporte",
   retirada_socio: "Retirada do proprietário",
+  abertura: "Abertura de caixa",
+  fechamento: "Fechamento de caixa",
 };
 
 export type OperadoraModalidadeTipo =

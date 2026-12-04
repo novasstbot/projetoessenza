@@ -19,7 +19,7 @@ export default async function PdvPage() {
 
   const { data: caixa } = await supabase
     .from("caixas")
-    .select("id, valor_abertura, aberto_em")
+    .select("id, valor_abertura, saldo_cofre_na_abertura, aberto_em")
     .eq("status", "aberto")
     .maybeSingle();
 
@@ -160,6 +160,8 @@ export default async function PdvPage() {
         clientes={clientes ?? []}
         caixaId={caixa.id}
         caixaAbertoEm={caixa.aberto_em}
+        valorAbertura={caixa.valor_abertura}
+        saldoCofreNaAbertura={caixa.saldo_cofre_na_abertura}
         esperado={esperado}
         contasSuprimento={(contasFinanceiras as ContaFinanceira[]) ?? []}
       />

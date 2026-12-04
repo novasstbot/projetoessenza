@@ -104,7 +104,7 @@ export function RelatorioProdutosEstoque({
 
       {relatorio === "situacao" && (
         <div className="space-y-4">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:max-w-xl">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:max-w-3xl">
             <Card>
               <CardContent className="flex items-center gap-3 py-4">
                 <PackageSearch className="size-5 shrink-0 text-gold" />

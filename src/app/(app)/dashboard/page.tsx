@@ -59,6 +59,8 @@ export default async function DashboardPage() {
     { data: estoqueAtual },
     { data: contasPagarProximas },
     { data: contasReceberProximas },
+    { count: contasPagarCount },
+    { count: contasReceberCount },
   ] = await Promise.all([
     supabase.from("email_logs").select("id", { count: "exact", head: true }),
     supabase
@@ -89,6 +91,16 @@ export default async function DashboardPage() {
       .lte("vencimento", daquiSeteDias.toISOString().slice(0, 10))
       .order("vencimento")
       .limit(5),
+    supabase
+      .from("contas_pagar")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pendente")
+      .lte("vencimento", daquiSeteDias.toISOString().slice(0, 10)),
+    supabase
+      .from("contas_receber")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pendente")
+      .lte("vencimento", daquiSeteDias.toISOString().slice(0, 10)),
   ]);
 
   const vendas = (vendasRecentes as unknown as VendaComItens[]) ?? [];
@@ -140,17 +152,26 @@ export default async function DashboardPage() {
     quantidade_atual: estoquePorProduto.get(p.id) ?? 0,
     tem_movimentacao: estoquePorProduto.has(p.id),
   }));
-  const abaixoDoMinimo = produtosComEstoque
-    .filter((p) => p.tem_movimentacao && p.quantidade_atual < p.estoque_minimo)
-    .slice(0, 5);
-  const semMovimentacao = produtosComEstoque.filter((p) => !p.tem_movimentacao).slice(0, 5);
+  const MAX_ITENS_CARD = 3;
 
+  const abaixoDoMinimoTotal = produtosComEstoque.filter(
+    (p) => p.tem_movimentacao && p.quantidade_atual < p.estoque_minimo,
+  );
+  const abaixoDoMinimo = abaixoDoMinimoTotal.slice(0, MAX_ITENS_CARD);
+  const abaixoDoMinimoExtra = abaixoDoMinimoTotal.length - abaixoDoMinimo.length;
+
+  const semMovimentacaoTotal = produtosComEstoque.filter((p) => !p.tem_movimentacao);
+  const semMovimentacao = semMovimentacaoTotal.slice(0, MAX_ITENS_CARD);
+  const semMovimentacaoExtra = semMovimentacaoTotal.length - semMovimentacao.length;
+
+  const contasVencendoTotal = (contasPagarCount ?? 0) + (contasReceberCount ?? 0);
   const contasVencendo = [
     ...(contasPagarProximas ?? []).map((c) => ({ ...c, tipo: "pagar" as const })),
     ...(contasReceberProximas ?? []).map((c) => ({ ...c, tipo: "receber" as const })),
   ]
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
-    .slice(0, 5);
+    .slice(0, MAX_ITENS_CARD);
+  const contasVencendoExtra = contasVencendoTotal - contasVencendo.length;
 
   function formatDataBr(value: string) {
     return new Date(value + "T00:00:00").toLocaleDateString("pt-BR");
@@ -219,14 +240,21 @@ export default async function DashboardPage() {
               {abaixoDoMinimo.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nenhum produto abaixo do mínimo.</p>
               ) : (
-                abaixoDoMinimo.map((item) => (
-                  <div key={item.id} className="text-sm">
-                    <p className="text-foreground">{item.nome}</p>
+                <>
+                  {abaixoDoMinimo.map((item) => (
+                    <div key={item.id} className="text-sm">
+                      <p className="text-foreground">{item.nome}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {item.quantidade_atual} em estoque (mínimo {item.estoque_minimo})
+                      </p>
+                    </div>
+                  ))}
+                  {abaixoDoMinimoExtra > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      {item.quantidade_atual} em estoque (mínimo {item.estoque_minimo})
+                      Mais ({abaixoDoMinimoExtra} {abaixoDoMinimoExtra === 1 ? "item" : "itens"})
                     </p>
-                  </div>
-                ))
+                  )}
+                </>
               )}
             </CardContent>
           </Card>
@@ -246,11 +274,18 @@ export default async function DashboardPage() {
                   Todos os produtos já tiveram movimentação.
                 </p>
               ) : (
-                semMovimentacao.map((item) => (
-                  <p key={item.id} className="text-sm text-foreground">
-                    {item.nome}
-                  </p>
-                ))
+                <>
+                  {semMovimentacao.map((item) => (
+                    <p key={item.id} className="text-sm text-foreground">
+                      {item.nome}
+                    </p>
+                  ))}
+                  {semMovimentacaoExtra > 0 && (
+                    <p className="text-xs text-muted-foreground">
+                      Mais ({semMovimentacaoExtra} {semMovimentacaoExtra === 1 ? "item" : "itens"})
+                    </p>
+                  )}
+                </>
               )}
             </CardContent>
           </Card>
@@ -268,19 +303,26 @@ export default async function DashboardPage() {
               {contasVencendo.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nada vencendo nos próximos 7 dias.</p>
               ) : (
-                contasVencendo.map((conta) => (
-                  <div key={`${conta.tipo}-${conta.id}`} className="text-sm">
-                    <div className="flex items-center justify-between">
-                      <p className="text-foreground">{conta.descricao}</p>
-                      <Badge variant={conta.tipo === "pagar" ? "outline" : "secondary"}>
-                        {conta.tipo === "pagar" ? "A pagar" : "A receber"}
-                      </Badge>
+                <>
+                  {contasVencendo.map((conta) => (
+                    <div key={`${conta.tipo}-${conta.id}`} className="text-sm">
+                      <div className="flex items-center justify-between">
+                        <p className="text-foreground">{conta.descricao}</p>
+                        <Badge variant={conta.tipo === "pagar" ? "outline" : "secondary"}>
+                          {conta.tipo === "pagar" ? "A pagar" : "A receber"}
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground">
+                        Vence em {formatDataBr(conta.vencimento)} — {formatCurrency(conta.valor)}
+                      </p>
                     </div>
+                  ))}
+                  {contasVencendoExtra > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      Vence em {formatDataBr(conta.vencimento)} — {formatCurrency(conta.valor)}
+                      Mais ({contasVencendoExtra} {contasVencendoExtra === 1 ? "item" : "itens"})
                     </p>
-                  </div>
-                ))
+                  )}
+                </>
               )}
             </CardContent>
           </Card>

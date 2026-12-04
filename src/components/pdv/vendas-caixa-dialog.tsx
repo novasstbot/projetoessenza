@@ -19,7 +19,11 @@ function formatCurrency(value: number) {
 }
 
 function formatTime(value: string) {
-  return new Date(value).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  return new Date(value).toLocaleTimeString("pt-BR", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Sao_Paulo",
+  });
 }
 
 function temFormaPagamento(venda: VendaCaixa, dinheiro: boolean) {

@@ -15,7 +15,7 @@ function formatCurrency(value: number) {
 }
 
 function formatDate(value: string) {
-  return new Date(value).toLocaleDateString("pt-BR");
+  return new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
 }
 
 const statusLabel: Record<Compra["status"], string> = {

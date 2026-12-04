@@ -8,7 +8,11 @@ import { movimentacaoOrigemLabels, type MovimentacaoOrigem } from "@/modules/est
 import type { MovimentoVariante, VarianteDetalhada } from "@/modules/produtos/types";
 
 function formatDateTime(value: string) {
-  return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return new Date(value).toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Sao_Paulo",
+  });
 }
 
 export function HistoricoTab({

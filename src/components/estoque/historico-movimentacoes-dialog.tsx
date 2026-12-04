@@ -17,7 +17,11 @@ import { getHistoricoMovimentacoes } from "@/server/actions/estoque/movements";
 import type { Movimentacao } from "@/modules/estoque/types";
 
 function formatDateTime(value: string) {
-  return new Date(value).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  return new Date(value).toLocaleString("pt-BR", {
+    dateStyle: "short",
+    timeStyle: "short",
+    timeZone: "America/Sao_Paulo",
+  });
 }
 
 function HistoricoLista() {

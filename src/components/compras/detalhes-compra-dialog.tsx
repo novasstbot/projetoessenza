@@ -23,6 +23,10 @@ function formatDate(value: string) {
   return new Date(value).toLocaleDateString("pt-BR");
 }
 
+function formatDataHora(value: string) {
+  return new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+}
+
 const statusLabel: Record<CompraStatus, string> = {
   rascunho: "À receber",
   recebida: "Recebida",
@@ -78,12 +82,12 @@ function Conteudo({ compraId }: { compraId: string }) {
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div>
           <p className="text-xs text-muted-foreground">Lançada em</p>
-          <p className="text-foreground">{formatDate(detalhes.created_at)}</p>
+          <p className="text-foreground">{formatDataHora(detalhes.created_at)}</p>
         </div>
         {detalhes.recebida_em && (
           <div>
             <p className="text-xs text-muted-foreground">Recebida em</p>
-            <p className="text-foreground">{formatDate(detalhes.recebida_em)}</p>
+            <p className="text-foreground">{formatDataHora(detalhes.recebida_em)}</p>
           </div>
         )}
         <div>

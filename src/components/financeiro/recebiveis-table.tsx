@@ -12,6 +12,10 @@ function formatDate(value: string) {
   return new Date(value).toLocaleDateString("pt-BR");
 }
 
+function formatDataHora(value: string) {
+  return new Date(value).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" });
+}
+
 export function RecebiveisTable({
   recebiveis,
   contasFinanceiras,
@@ -52,7 +56,7 @@ export function RecebiveisTable({
                     {r.operadoras_cartao?.nome ?? "—"}
                   </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{r.parcelas}x</td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{formatDate(r.data_venda)}</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">{formatDataHora(r.data_venda)}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">
                     {formatDate(r.data_prevista_recebimento)}
                   </td>

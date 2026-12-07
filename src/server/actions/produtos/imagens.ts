@@ -28,9 +28,16 @@ export async function processarImagem(buffer: Buffer) {
     .webp({ quality: 80 })
     .toBuffer();
 
+  // "contain" com fundo transparente força o quadro 600x600 mesmo quando a
+  // foto original não é quadrada — sem isso, uma foto retrato saía menor
+  // que 600 num dos lados e o cliente tinha que recortar/preencher à mão.
   const media = await base
     .clone()
-    .resize(600, 600, { fit: "inside", withoutEnlargement: true })
+    .resize(600, 600, {
+      fit: "contain",
+      background: { r: 0, g: 0, b: 0, alpha: 0 },
+      withoutEnlargement: true,
+    })
     .webp({ quality: 85 })
     .toBuffer();
 

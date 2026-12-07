@@ -354,7 +354,6 @@ function PaymentForm({
     () => formasPagamento.filter((f) => !f.usa_operadora),
     [formasPagamento],
   );
-  const formasParaLinha = tipoPagamento === "parcelado" ? formasSemOperadora : formasPagamento;
 
   const [lines, setLines] = useState<PaymentLine[]>(() => [
     { id: crypto.randomUUID(), forma_pagamento_id: formasPagamento[0]?.id ?? "", valor: total },
@@ -420,23 +419,41 @@ function PaymentForm({
     setLines((prev) => prev.map((l) => (l.id === id ? { ...l, ...patch } : l)));
   }
 
+  // Cartão (usa_operadora) já tem seu próprio parcelamento via modalidade da
+  // operadora, com recebível no prazo dela — nada de data manual nem de
+  // dividir em N linhas. Trocar pra uma forma de cartão nessas condições
+  // junta tudo numa linha só, com o valor total.
+  function handleFormaChange(lineId: string, formaId: string) {
+    const novaForma = formasPagamento.find((f) => f.id === formaId);
+    if (tipoPagamento === "parcelado" && novaForma?.usa_operadora) {
+      setLines([{ id: crypto.randomUUID(), forma_pagamento_id: formaId, valor: total }]);
+      return;
+    }
+    updateLine(lineId, { forma_pagamento_id: formaId, operadora_modalidade_id: undefined });
+  }
+
   const linhaCartaoSemModalidade = lines.some(
     (l) => formasPagamento.find((f) => f.id === l.forma_pagamento_id)?.usa_operadora && !l.operadora_modalidade_id,
   );
   const itemSemPrecoParcelado =
     tipoPagamento === "parcelado" &&
     items.find((i) => !(i.produto.precos_parcelados[String(quantidadeParcelas)] > 0));
-  const parcelaSemData = tipoPagamento === "parcelado" && lines.some((l) => !l.vencimento);
+  const parcelaSemData =
+    tipoPagamento === "parcelado" &&
+    lines.some((l) => !formasPagamento.find((f) => f.id === l.forma_pagamento_id)?.usa_operadora && !l.vencimento);
 
   function montarPayload(autorizacaoId?: string) {
     return {
       itens: items.map((i) => ({ variante_id: i.produto.id, quantidade: i.quantidade })),
-      pagamentos: lines.map((l) => ({
-        forma_pagamento_id: l.forma_pagamento_id,
-        valor: l.valor,
-        operadora_modalidade_id: l.operadora_modalidade_id,
-        vencimento: tipoPagamento === "parcelado" ? l.vencimento : undefined,
-      })),
+      pagamentos: lines.map((l) => {
+        const forma = formasPagamento.find((f) => f.id === l.forma_pagamento_id);
+        return {
+          forma_pagamento_id: l.forma_pagamento_id,
+          valor: l.valor,
+          operadora_modalidade_id: l.operadora_modalidade_id,
+          vencimento: tipoPagamento === "parcelado" && !forma?.usa_operadora ? l.vencimento : undefined,
+        };
+      }),
       desconto,
       clienteId: clienteId ?? undefined,
       autorizacaoId,
@@ -544,7 +561,7 @@ function PaymentForm({
       </div>
 
       {lines.map((line) => {
-        const forma = formasParaLinha.find((f) => f.id === line.forma_pagamento_id);
+        const forma = formasPagamento.find((f) => f.id === line.forma_pagamento_id);
         const modalidadeSelecionada = opcoesModalidade.find((o) => o.id === line.operadora_modalidade_id);
         return (
           <div key={line.id} className="space-y-1.5">
@@ -553,16 +570,13 @@ function PaymentForm({
                 <Label className="block h-5 leading-5">Forma de pagamento</Label>
                 <Select
                   value={line.forma_pagamento_id}
-                  onValueChange={(value) =>
-                    value &&
-                    updateLine(line.id, { forma_pagamento_id: value, operadora_modalidade_id: undefined })
-                  }
+                  onValueChange={(value) => value && handleFormaChange(line.id, value)}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue>{() => forma?.nome ?? "Selecione"}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {formasParaLinha.map((f) => (
+                    {formasPagamento.map((f) => (
                       <SelectItem key={f.id} value={f.id}>
                         {f.nome}
                       </SelectItem>
@@ -588,7 +602,7 @@ function PaymentForm({
               )}
             </div>
 
-            {tipoPagamento === "parcelado" && (
+            {tipoPagamento === "parcelado" && !forma?.usa_operadora && (
               <div className="space-y-1.5">
                 <Label className="block h-5 leading-5">Vencimento</Label>
                 <Input

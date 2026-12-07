@@ -99,7 +99,7 @@ function ModalidadeForm({
         onSubmit={form.handleSubmit(onSubmit)}
         className="space-y-3 rounded-lg border border-border p-3"
       >
-        {!tipoFixo && !modalidade && (
+        {!modalidade && tipoFixo !== "debito" && tipoFixo !== "credito_vista" && tipoFixo !== "boleto" && (
           <FormField
             control={form.control}
             name="parcelas"

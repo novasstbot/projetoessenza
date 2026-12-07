@@ -62,6 +62,7 @@ export type Variante = {
   validade: string | null;
   ativo: boolean;
   created_at: string;
+  precos_parcelados: Record<string, number>;
 };
 
 export type VarianteComCodigos = Variante & {

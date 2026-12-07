@@ -194,7 +194,7 @@ export function ProductsTable({
                 onSort={(key) => setSort((prev) => toggleSort(prev, key))}
                 className="px-4 py-2.5"
               />
-              <th className="px-4 py-2.5 font-medium">Categoria / Marca</th>
+              <th className="px-4 py-2.5 font-medium max-w-[9rem]">Categoria / Marca</th>
               <SortableTh
                 label="Custo"
                 sortKey="custo"
@@ -269,7 +269,10 @@ export function ProductsTable({
                       {variante?.codigo_interno ?? "—"}
                       {codigoEan && <span className="block text-xs">EAN {codigoEan}</span>}
                     </td>
-                    <td className="px-4 py-2.5 text-muted-foreground">
+                    <td
+                      className="max-w-[9rem] truncate px-4 py-2.5 text-muted-foreground"
+                      title={`${produto.categorias?.nome ?? "—"} / ${produto.marcas?.nome ?? "—"}`}
+                    >
                       {produto.categorias?.nome ?? "—"} / {produto.marcas?.nome ?? "—"}
                     </td>
                     <td className="px-4 py-2.5 text-muted-foreground">

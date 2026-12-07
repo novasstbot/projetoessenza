@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DateRangeFilter, type DateRange } from "@/components/ui/date-range-filter";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { SortableTh, toggleSort, type SortState } from "@/components/ui/sortable-th";
+import { ImagemLightbox } from "@/components/produtos/imagem-lightbox";
 import { cn } from "@/lib/utils";
 import { DIAS_PROXIMO_DA_VALIDADE, type ProdutoComEstoque } from "@/modules/estoque/types";
 
@@ -252,9 +253,10 @@ export function EstoqueSituacao({ produtos }: { produtos: ProdutoComEstoque[] })
                         <div className="flex items-center gap-2">
                           <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded border border-border bg-muted">
                             {produto.imagem_thumb && (
-                              <img
-                                src={produto.imagem_thumb}
-                                alt=""
+                              <ImagemLightbox
+                                thumbSrc={produto.imagem_thumb}
+                                fullSrc={produto.imagem_medium ?? produto.imagem_thumb}
+                                alt={produto.nome}
                                 className="size-full object-contain"
                               />
                             )}

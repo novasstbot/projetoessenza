@@ -32,6 +32,7 @@ export type ProdutoComEstoque = {
   quantidade_atual: number;
   tem_movimentacao: boolean;
   imagem_thumb?: string | null;
+  imagem_medium?: string | null;
   lotes: LoteResumo[];
 };
 

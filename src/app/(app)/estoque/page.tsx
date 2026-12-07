@@ -4,7 +4,7 @@ import { EstoqueSituacao } from "@/components/estoque/estoque-situacao";
 import { HistoricoMovimentacoesDialog } from "@/components/estoque/historico-movimentacoes-dialog";
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelacao } from "@/lib/supabase/relations";
-import { resolverThumb } from "@/lib/produtos/imagem";
+import { resolverThumb, resolverMedium } from "@/lib/produtos/imagem";
 import { getProfile } from "@/server/auth/session";
 import type { LoteResumo, ProdutoComEstoque } from "@/modules/estoque/types";
 
@@ -17,7 +17,7 @@ export default async function EstoquePage() {
     supabase
       .from("produto_variantes")
       .select(
-        "id, nome, codigo_interno, estoque_minimo, validade, variante_imagens(id, path_thumb, principal, ordem), produtos!inner(nome, ativo, produto_imagens(id, path_thumb, principal, ordem), categorias(imagem_thumb))",
+        "id, nome, codigo_interno, estoque_minimo, validade, variante_imagens(id, path_thumb, path_medium, principal, ordem), produtos!inner(nome, ativo, produto_imagens(id, path_thumb, path_medium, principal, ordem), categorias(imagem_thumb, imagem_medium))",
       )
       .eq("ativo", true)
       .eq("produtos.ativo", true)
@@ -71,6 +71,11 @@ export default async function EstoquePage() {
       quantidade_atual: estoquePorVariante.get(v.id) ?? 0,
       tem_movimentacao: estoquePorVariante.has(v.id),
       imagem_thumb: resolverThumb(
+        { variante_imagens: v.variante_imagens },
+        { produto_imagens: produtoDaVariante?.produto_imagens ?? [] },
+        unwrapRelacao(produtoDaVariante?.categorias),
+      ),
+      imagem_medium: resolverMedium(
         { variante_imagens: v.variante_imagens },
         { produto_imagens: produtoDaVariante?.produto_imagens ?? [] },
         unwrapRelacao(produtoDaVariante?.categorias),

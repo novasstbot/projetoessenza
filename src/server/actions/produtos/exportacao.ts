@@ -27,6 +27,7 @@ const CABECALHO_CSV_PRODUTOS = [
   "variacao",
   "categoria",
   "marca",
+  "custo",
   "preco_venda",
   ...PARCELAS.map((p) => `preco_parcela_${p}`),
   "codigo_barras",
@@ -39,7 +40,7 @@ export async function exportarProdutosCsv(): Promise<string> {
   const { data, error } = await supabase
     .from("produto_variantes")
     .select(
-      "id, codigo_interno, nome, preco_venda, precos_parcelados, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
+      "id, codigo_interno, nome, custo, preco_venda, precos_parcelados, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
     )
     .order("codigo_interno");
 
@@ -66,6 +67,7 @@ export async function exportarProdutosCsv(): Promise<string> {
         csvEscape(variante.nome ?? ""),
         csvEscape(categoria?.nome ?? ""),
         csvEscape(marca?.nome ?? ""),
+        String(variante.custo ?? 0),
         String(variante.preco_venda ?? 0),
         ...PARCELAS.map((p) =>
           precosParcelados[String(p)] != null ? String(precosParcelados[String(p)]) : "",
@@ -150,6 +152,7 @@ export async function importarProdutosCsv(
   const idxCodigo = cabecalho.indexOf("codigo_interno");
   const idxProduto = cabecalho.indexOf("produto");
   const idxVariacao = cabecalho.indexOf("variacao");
+  const idxCusto = cabecalho.indexOf("custo");
   const idxPreco = cabecalho.indexOf("preco_venda");
   const idxParcelas = PARCELAS.map((p) => cabecalho.indexOf(`preco_parcela_${p}`));
   if (idxId === -1 || idxCodigo === -1 || idxProduto === -1 || idxVariacao === -1) {
@@ -205,6 +208,18 @@ export async function importarProdutosCsv(
         .update({ nome: nomeProduto })
         .eq("id", produtoId);
       if (produtoError) throw new Error(produtoError.message);
+
+      const custoTexto = idxCusto !== -1 ? (campos[idxCusto] ?? "").trim() : "";
+      if (custoTexto) {
+        const custo = parseValorMonetario(custoTexto);
+        if (!Number.isFinite(custo) || custo < 0) throw new Error("Custo inválido.");
+
+        const { error: custoError } = await supabase.rpc("importar_custo_variante", {
+          p_variante_id: id,
+          p_custo: custo,
+        });
+        if (custoError) throw new Error(custoError.message);
+      }
 
       const precoTexto = (campos[idxPreco] ?? "").trim();
       if (precoTexto) {

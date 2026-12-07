@@ -78,6 +78,26 @@ export async function exportarProdutosCsv(): Promise<string> {
   return "﻿" + linhas.join("\r\n");
 }
 
+// Aceita tanto o formato que a gente mesmo exporta ("12.5") quanto o que o
+// Excel costuma gravar ao reabrir/salvar em pt-BR ("R$ 12,50" ou, com
+// milhar, "1.234,56").
+function parseValorMonetario(textoBruto: string): number {
+  const texto = textoBruto.replace(/[^\d,.-]/g, "").trim();
+  if (!texto) return NaN;
+
+  const temVirgula = texto.includes(",");
+  const temPonto = texto.includes(".");
+
+  let normalizado = texto;
+  if (temVirgula && temPonto) {
+    normalizado = texto.replace(/\./g, "").replace(",", ".");
+  } else if (temVirgula) {
+    normalizado = texto.replace(",", ".");
+  }
+
+  return Number(normalizado);
+}
+
 function parseLinhaCsv(linha: string): string[] {
   const campos: string[] = [];
   let atual = "";
@@ -188,7 +208,7 @@ export async function importarProdutosCsv(
 
       const precoTexto = (campos[idxPreco] ?? "").trim();
       if (precoTexto) {
-        const preco = Number(precoTexto.replace(",", "."));
+        const preco = parseValorMonetario(precoTexto);
         if (!Number.isFinite(preco) || preco <= 0) throw new Error("Preço inválido.");
 
         const { error: rpcError } = await supabase.rpc("importar_preco_variante", {
@@ -204,7 +224,7 @@ export async function importarProdutosCsv(
         const textoParcela = (campos[idx] ?? "").trim();
         if (!textoParcela) continue;
 
-        const valorParcela = Number(textoParcela.replace(",", "."));
+        const valorParcela = parseValorMonetario(textoParcela);
         if (!Number.isFinite(valorParcela) || valorParcela <= 0) {
           throw new Error(`Preço ${PARCELAS[i]}x inválido.`);
         }

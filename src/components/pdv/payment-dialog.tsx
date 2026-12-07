@@ -106,9 +106,11 @@ function todayIso() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function addDays(iso: string, dias: number) {
+// Mesmo dia do mês, meses adiante (ex.: 07/12 -> 07/01 -> 07/02) — não é
+// soma fixa de 30 dias, que vai derivando o dia conforme o mês.
+function addMonths(iso: string, meses: number) {
   const d = new Date(iso + "T00:00:00");
-  d.setDate(d.getDate() + dias);
+  d.setMonth(d.getMonth() + meses);
   return d.toISOString().slice(0, 10);
 }
 
@@ -344,7 +346,7 @@ function PaymentForm({
 }) {
   const router = useRouter();
   const [tipoPagamento, setTipoPagamento] = useState<TipoPagamento>("a_vista");
-  const [quantidadeParcelas, setQuantidadeParcelas] = useState(2);
+  const [quantidadeParcelas, setQuantidadeParcelas] = useState(1);
   const subtotal = calcularSubtotal(items, tipoPagamento, quantidadeParcelas);
   const total = Math.max(subtotal - desconto, 0);
   const opcoesModalidade = useMemo(() => montarOpcoesModalidade(operadoras), [operadoras]);
@@ -395,7 +397,7 @@ function PaymentForm({
   function preencherDatas() {
     setLines((prev) => {
       const base = prev[0]?.vencimento || todayIso();
-      return prev.map((l, i) => (i === 0 ? { ...l, vencimento: base } : { ...l, vencimento: addDays(base, 30 * i) }));
+      return prev.map((l, i) => (i === 0 ? { ...l, vencimento: base } : { ...l, vencimento: addMonths(base, i) }));
     });
   }
 
@@ -506,9 +508,9 @@ function PaymentForm({
       </div>
 
       {tipoPagamento === "parcelado" && (
-        <div className="flex items-end gap-2">
+        <div className="flex items-start gap-2">
           <div className="flex-1 space-y-1.5">
-            <Label>Quantidade de parcelas</Label>
+            <Label className="block h-5 leading-5">Quantidade de parcelas</Label>
             <Select
               value={String(quantidadeParcelas)}
               onValueChange={(value) => value && aplicarQuantidadeParcelas(Number(value))}
@@ -525,9 +527,14 @@ function PaymentForm({
               </SelectContent>
             </Select>
           </div>
-          <Button type="button" variant="outline" size="sm" onClick={preencherDatas}>
-            Preencher datas
-          </Button>
+          <div className="space-y-1.5">
+            <Label className="block h-5 leading-5" aria-hidden>
+              &nbsp;
+            </Label>
+            <Button type="button" variant="outline" size="sm" onClick={preencherDatas}>
+              Preencher datas
+            </Button>
+          </div>
         </div>
       )}
 

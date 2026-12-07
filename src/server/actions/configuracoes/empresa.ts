@@ -15,10 +15,12 @@ export type ConfiguracaoEmpresa = {
   logo_thumb: string | null;
   logo_medio: string | null;
   margem_padrao_preco_venda: number;
+  custo_operacional_percentual: number;
+  provisao_tributaria_percentual: number;
 };
 
 const COLUNAS =
-  "id, nome, cnpj, endereco, telefone, email, logo_thumb, logo_medio, margem_padrao_preco_venda";
+  "id, nome, cnpj, endereco, telefone, email, logo_thumb, logo_medio, margem_padrao_preco_venda, custo_operacional_percentual, provisao_tributaria_percentual";
 
 // Tabela pensada pra ter no máximo 1 linha — cria vazia na primeira
 // leitura se ainda não existir nenhuma (evita o app ter que saber se é
@@ -52,12 +54,20 @@ export async function updateConfiguracaoEmpresa(
     telefone: string;
     email: string;
     margemPadraoPrecoVenda: number;
+    custoOperacionalPercentual: number;
+    provisaoTributariaPercentual: number;
   },
 ) {
   const profile = await requireRole(["admin"]);
 
   if (values.margemPadraoPrecoVenda < 0) {
     throw new Error("A margem não pode ser negativa.");
+  }
+  if (values.custoOperacionalPercentual < 0) {
+    throw new Error("O percentual de custo operacional não pode ser negativo.");
+  }
+  if (values.provisaoTributariaPercentual < 0) {
+    throw new Error("O percentual de provisão tributária não pode ser negativo.");
   }
 
   const supabase = await createClient();
@@ -70,6 +80,8 @@ export async function updateConfiguracaoEmpresa(
       telefone: values.telefone || null,
       email: values.email || null,
       margem_padrao_preco_venda: values.margemPadraoPrecoVenda,
+      custo_operacional_percentual: values.custoOperacionalPercentual,
+      provisao_tributaria_percentual: values.provisaoTributariaPercentual,
       updated_at: new Date().toISOString(),
     })
     .eq("id", id);

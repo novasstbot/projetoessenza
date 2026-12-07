@@ -138,9 +138,13 @@ function RankingCards({
 export function RelatorioComercial({
   vendas,
   produtos,
+  custoOperacionalPercentual,
+  provisaoTributariaPercentual,
 }: {
   vendas: VendaCaixa[];
   produtos: ProdutoEstoqueDetalhado[];
+  custoOperacionalPercentual: number;
+  provisaoTributariaPercentual: number;
 }) {
   const [relatorio, setRelatorio] = useState<Relatorio>("vendidos");
   const imagemPorNome = useMemo(
@@ -191,10 +195,19 @@ export function RelatorioComercial({
   const margemFiltrados = useMemo(() => {
     const termo = margemBusca.trim().toLowerCase();
     const comMargem = produtos
-      .map((p) => ({
-        ...p,
-        margem: p.preco_venda > 0 ? ((p.preco_venda - p.custo) / p.preco_venda) * 100 : null,
-      }))
+      .map((p) => {
+        const despesasOperacionais = p.preco_venda * (custoOperacionalPercentual / 100);
+        const provisaoTributaria = p.preco_venda * (provisaoTributariaPercentual / 100);
+        const contribuicao = p.preco_venda - p.custo - despesasOperacionais - provisaoTributaria;
+        return {
+          ...p,
+          margem: p.preco_venda > 0 ? ((p.preco_venda - p.custo) / p.preco_venda) * 100 : null,
+          despesasOperacionais,
+          provisaoTributaria,
+          contribuicao,
+          contribuicaoPercentual: p.preco_venda > 0 ? (contribuicao / p.preco_venda) * 100 : 0,
+        };
+      })
       .filter((p): p is typeof p & { margem: number } => p.margem !== null);
     const filtrados = termo
       ? comMargem.filter((p) =>
@@ -204,7 +217,7 @@ export function RelatorioComercial({
     return [...filtrados].sort((a, b) =>
       margemOrdem === "melhores" ? b.margem - a.margem : a.margem - b.margem,
     );
-  }, [produtos, margemBusca, margemOrdem]);
+  }, [produtos, margemBusca, margemOrdem, custoOperacionalPercentual, provisaoTributariaPercentual]);
 
   // --- Melhores clientes ---
   const [rangeClientes, setRangeClientes] = useState<DateRange>(null);
@@ -477,6 +490,13 @@ export function RelatorioComercial({
             Margem do catálogo hoje (custo do lote vigente) — não é a margem realizada em vendas
             passadas. Pra isso, veja a margem em &quot;Mais e menos vendidos&quot;.
           </p>
+          <p className="text-xs text-muted-foreground">
+            <span className="font-medium text-foreground">Margem bruta</span> só desconta o
+            custo do produto. <span className="font-medium text-foreground">Contribuição</span>{" "}
+            desconta também despesas operacionais ({custoOperacionalPercentual}%) e provisão
+            tributária ({provisaoTributariaPercentual}%) — ainda não é lucro líquido, despesas
+            fixas não entram nessa conta. Edite os percentuais em Configurações → Geral.
+          </p>
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative w-full max-w-xs">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -513,13 +533,23 @@ export function RelatorioComercial({
                   <th className="px-4 py-2.5 font-medium">Produto</th>
                   <th className="px-4 py-2.5 font-medium text-right">Custo</th>
                   <th className="px-4 py-2.5 font-medium text-right">Valor de venda</th>
-                  <th className="px-4 py-2.5 font-medium text-right">Margem</th>
+                  <th className="px-4 py-2.5 font-medium text-right">Margem bruta</th>
+                  <th className="px-4 py-2.5 font-medium text-right whitespace-nowrap">
+                    Desp. operacionais
+                  </th>
+                  <th className="px-4 py-2.5 font-medium text-right whitespace-nowrap">
+                    Provisão tributária
+                  </th>
+                  <th className="px-4 py-2.5 font-medium text-right">Contribuição</th>
+                  <th className="px-4 py-2.5 font-medium text-right whitespace-nowrap">
+                    Contribuição %
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {margemFiltrados.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-10 text-center text-muted-foreground">
+                    <td colSpan={8} className="px-4 py-10 text-center text-muted-foreground">
                       Nenhum produto encontrado.
                     </td>
                   </tr>
@@ -544,6 +574,26 @@ export function RelatorioComercial({
                         }`}
                       >
                         {p.margem.toFixed(1)}%
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground">
+                        {formatCurrency(p.despesasOperacionais)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right text-muted-foreground">
+                        {formatCurrency(p.provisaoTributaria)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right font-medium ${
+                          p.contribuicao < 0 ? "text-destructive" : "text-foreground"
+                        }`}
+                      >
+                        {formatCurrency(p.contribuicao)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right font-medium ${
+                          p.contribuicaoPercentual < 0 ? "text-destructive" : "text-foreground"
+                        }`}
+                      >
+                        {p.contribuicaoPercentual.toFixed(1)}%
                       </td>
                     </tr>
                   ))

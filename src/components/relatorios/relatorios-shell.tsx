@@ -32,11 +32,15 @@ export function RelatoriosShell({
   caixasPeriodo,
   produtosEstoque,
   movimentosEstoque,
+  custoOperacionalPercentual,
+  provisaoTributariaPercentual,
 }: {
   vendas: VendaCaixa[];
   caixasPeriodo: { caixas: CaixaPeriodo[]; movimentos: MovimentoCaixaPeriodo[] } | null;
   produtosEstoque: ProdutoEstoqueDetalhado[];
   movimentosEstoque: MovimentacaoEstoquePeriodo[];
+  custoOperacionalPercentual: number;
+  provisaoTributariaPercentual: number;
 }) {
   const [categoria, setCategoria] = useState<Categoria>("financeiro");
 
@@ -72,7 +76,12 @@ export function RelatoriosShell({
         <RelatorioProdutosEstoque produtos={produtosEstoque} movimentos={movimentosEstoque} />
       )}
       {categoria === "comercial" && (
-        <RelatorioComercial vendas={vendas} produtos={produtosEstoque} />
+        <RelatorioComercial
+          vendas={vendas}
+          produtos={produtosEstoque}
+          custoOperacionalPercentual={custoOperacionalPercentual}
+          provisaoTributariaPercentual={provisaoTributariaPercentual}
+        />
       )}
       {categoria === "compras-fornecedores" && <CategoriaEmConstrucao />}
     </div>

@@ -26,13 +26,29 @@ export function ConfiguracaoEmpresaManager({ empresa }: { empresa: ConfiguracaoE
   const [telefone, setTelefone] = useState(empresa.telefone ?? "");
   const [email, setEmail] = useState(empresa.email ?? "");
   const [margem, setMargem] = useState(String(empresa.margem_padrao_preco_venda));
+  const [custoOperacional, setCustoOperacional] = useState(
+    String(empresa.custo_operacional_percentual),
+  );
+  const [provisaoTributaria, setProvisaoTributaria] = useState(
+    String(empresa.provisao_tributaria_percentual),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);
 
   async function handleSalvar() {
     const margemNumero = Number(margem.replace(",", "."));
+    const custoOperacionalNumero = Number(custoOperacional.replace(",", "."));
+    const provisaoTributariaNumero = Number(provisaoTributaria.replace(",", "."));
     if (Number.isNaN(margemNumero)) {
       toast.error("Margem inválida.");
+      return;
+    }
+    if (Number.isNaN(custoOperacionalNumero)) {
+      toast.error("Percentual de custo operacional inválido.");
+      return;
+    }
+    if (Number.isNaN(provisaoTributariaNumero)) {
+      toast.error("Percentual de provisão tributária inválido.");
       return;
     }
     setSubmitting(true);
@@ -44,6 +60,8 @@ export function ConfiguracaoEmpresaManager({ empresa }: { empresa: ConfiguracaoE
         telefone,
         email,
         margemPadraoPrecoVenda: margemNumero,
+        custoOperacionalPercentual: custoOperacionalNumero,
+        provisaoTributariaPercentual: provisaoTributariaNumero,
       });
       toast.success("Dados da empresa atualizados.");
       router.refresh();
@@ -149,6 +167,30 @@ export function ConfiguracaoEmpresaManager({ empresa }: { empresa: ConfiguracaoE
             Usada só pra sugerir o preço de venda (custo + essa margem) quando um produto é
             recebido numa compra e ainda não tem preço nenhum definido. Produtos com preço já
             definido nunca são alterados por isso.
+          </p>
+        </div>
+
+        <div className="grid max-w-md grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>Despesas operacionais (%)</Label>
+            <Input
+              inputMode="decimal"
+              value={custoOperacional}
+              onChange={(e) => setCustoOperacional(e.target.value)}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Provisão tributária (%)</Label>
+            <Input
+              inputMode="decimal"
+              value={provisaoTributaria}
+              onChange={(e) => setProvisaoTributaria(e.target.value)}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground sm:col-span-2">
+            Usados no relatório de Margem (Comercial) pra calcular a contribuição de cada
+            produto: Venda - Custo - (Venda × despesas operacionais) - (Venda × provisão
+            tributária). Ainda não é lucro líquido — despesas fixas não entram nessa conta.
           </p>
         </div>
 

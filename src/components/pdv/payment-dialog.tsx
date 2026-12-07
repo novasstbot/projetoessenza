@@ -43,7 +43,7 @@ import {
 import { modalidadeLabels } from "@/modules/financeiro/types";
 import { PARCELAS, labelParcela } from "@/modules/produtos/parcelas";
 import type { CartItem, ClientePdv, FormaPagamento } from "@/modules/pdv/types";
-import type { OperadoraCartao } from "@/modules/financeiro/types";
+import type { OperadoraCartao, OperadoraModalidadeTipo } from "@/modules/financeiro/types";
 
 type TipoPagamento = "a_vista" | "parcelado";
 
@@ -51,6 +51,8 @@ type ModalidadeOpcao = {
   id: string;
   label: string;
   taxaPercentual: number;
+  tipo: OperadoraModalidadeTipo;
+  parcelas: number;
 };
 
 function montarOpcoesModalidade(operadoras: OperadoraCartao[]): ModalidadeOpcao[] {
@@ -64,10 +66,30 @@ function montarOpcoesModalidade(operadoras: OperadoraCartao[]): ModalidadeOpcao[
         id: m.id,
         label: `${operadora.nome} — ${modalidadeLabels[m.modalidade]}${parcelasLabel} (taxa ${m.taxa_percentual}%)`,
         taxaPercentual: m.taxa_percentual,
+        tipo: m.modalidade,
+        parcelas: m.parcelas,
       });
     }
   }
   return opcoes;
+}
+
+// Não tem vínculo direto no banco entre forma de pagamento e tipo de
+// modalidade — "Boleto"/"débito"/"crédito" no nome é a única pista que
+// temos pra não listar, por exemplo, Boleto quando a forma é Cartão.
+function tiposModalidadeEsperados(nomeForma: string | undefined): OperadoraModalidadeTipo[] | null {
+  if (!nomeForma) return null;
+  const n = nomeForma.toLowerCase();
+  if (n.includes("boleto")) return ["boleto"];
+  if (n.includes("débito") || n.includes("debito")) return ["debito"];
+  if (n.includes("crédito") || n.includes("credito")) return ["credito_vista", "credito_parcelado"];
+  return null;
+}
+
+function modalidadeCombinaComParcela(opcao: ModalidadeOpcao, quantidadeParcelas: number) {
+  if (opcao.tipo === "credito_vista") return quantidadeParcelas === 1;
+  if (opcao.tipo === "credito_parcelado") return opcao.parcelas === quantidadeParcelas;
+  return true;
 }
 
 function formatCurrency(value: number) {
@@ -563,6 +585,12 @@ function PaymentForm({
       {lines.map((line) => {
         const forma = formasPagamento.find((f) => f.id === line.forma_pagamento_id);
         const modalidadeSelecionada = opcoesModalidade.find((o) => o.id === line.operadora_modalidade_id);
+        const tiposEsperados = tiposModalidadeEsperados(forma?.nome);
+        const opcoesParaLinha = opcoesModalidade.filter((opcao) => {
+          if (tiposEsperados && !tiposEsperados.includes(opcao.tipo)) return false;
+          if (tipoPagamento === "parcelado" && !modalidadeCombinaComParcela(opcao, quantidadeParcelas)) return false;
+          return true;
+        });
         return (
           <div key={line.id} className="space-y-1.5">
             <div className="flex items-start gap-2">
@@ -625,7 +653,7 @@ function PaymentForm({
                     </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {opcoesModalidade.map((opcao) => (
+                    {opcoesParaLinha.map((opcao) => (
                       <SelectItem key={opcao.id} value={opcao.id}>
                         {opcao.label}
                       </SelectItem>

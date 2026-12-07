@@ -67,7 +67,7 @@ export function ConfiguracoesShell({
 
   const categorias: { id: Categoria; label: string }[] = [
     { id: "financeiro", label: "Financeiro" },
-    { id: "descontos", label: "Descontos" },
+    { id: "descontos", label: "Descontos e Liberações" },
     { id: "permissoes", label: "Permissões" },
     { id: "usuarios", label: "Usuários" },
     { id: "perfil", label: "Perfil" },

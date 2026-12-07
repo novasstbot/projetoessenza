@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { IntegerInput } from "@/components/ui/integer-input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { GerarCodigoLiberacaoCard } from "@/components/configuracoes/gerar-codigo-liberacao-card";
 import {
   upsertLimiteGeral,
   toggleLimiteGeralAtivo,
@@ -518,6 +519,7 @@ export function LimitesDescontoManager({
 }) {
   return (
     <div className="space-y-4">
+      <GerarCodigoLiberacaoCard />
       <LimiteGeralCard limiteGeral={limiteGeral} />
       <LimitePorVendedorCard usuarios={usuarios} limitesVendedor={limitesVendedor} />
       <DatasEspeciaisCard datasEspeciais={datasEspeciais} />

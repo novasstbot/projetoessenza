@@ -19,7 +19,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { listarAutorizadores, autorizarDescontoExtra } from "@/server/actions/pdv/autorizacao-desconto";
+import {
+  listarAutorizadores,
+  autorizarDescontoExtra,
+  autorizarDescontoPorCodigo,
+} from "@/server/actions/pdv/autorizacao-desconto";
 
 type Autorizador = { id: string; full_name: string | null; email: string };
 
@@ -32,9 +36,11 @@ export function AutorizacaoDescontoDialog({
   onOpenChange: (open: boolean) => void;
   onAutorizado: (autorizacaoId: string) => void;
 }) {
+  const [modo, setModo] = useState<"senha" | "codigo">("senha");
   const [autorizadores, setAutorizadores] = useState<Autorizador[]>([]);
   const [userId, setUserId] = useState("");
   const [password, setPassword] = useState("");
+  const [codigo, setCodigo] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -47,7 +53,7 @@ export function AutorizacaoDescontoDialog({
       .catch(() => toast.error("Não foi possível carregar quem pode autorizar."));
   }, [open]);
 
-  async function handleAutorizar() {
+  async function handleAutorizarSenha() {
     if (!userId) {
       toast.error("Selecione quem vai autorizar.");
       return;
@@ -69,11 +75,32 @@ export function AutorizacaoDescontoDialog({
     }
   }
 
+  async function handleAutorizarCodigo() {
+    if (codigo.trim().length !== 4) {
+      toast.error("Informe o código de liberação de 4 dígitos.");
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const autorizacaoId = await autorizarDescontoPorCodigo(codigo.trim());
+      toast.success("Desconto autorizado.");
+      setCodigo("");
+      onAutorizado(autorizacaoId);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível autorizar.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
   return (
     <Dialog
       open={open}
       onOpenChange={(value) => {
-        if (!value) setPassword("");
+        if (!value) {
+          setPassword("");
+          setCodigo("");
+        }
         onOpenChange(value);
       }}
     >
@@ -88,38 +115,76 @@ export function AutorizacaoDescontoDialog({
           <p className="text-sm text-muted-foreground">
             Esse desconto passa do limite permitido. Peça pra um admin ou gerente autorizar.
           </p>
-          <div className="space-y-1.5">
-            <Label>Quem vai autorizar</Label>
-            <Select value={userId} onValueChange={(v) => v && setUserId(v)}>
-              <SelectTrigger className="w-full">
-                <SelectValue>
-                  {() =>
-                    autorizadores.find((a) => a.id === userId)?.full_name ??
-                    (autorizadores.length === 0 ? "Nenhum admin/gerente disponível" : "Selecione")
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {autorizadores.map((a) => (
-                  <SelectItem key={a.id} value={a.id}>
-                    {a.full_name ?? a.email}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          <div className="flex gap-1.5">
+            <Button
+              type="button"
+              size="xs"
+              variant={modo === "senha" ? "default" : "outline"}
+              onClick={() => setModo("senha")}
+            >
+              Senha
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              variant={modo === "codigo" ? "default" : "outline"}
+              onClick={() => setModo("codigo")}
+            >
+              Código
+            </Button>
           </div>
-          <div className="space-y-1.5">
-            <Label>Senha</Label>
-            <Input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAutorizar())}
-            />
-          </div>
-          <Button type="button" className="w-full" disabled={submitting} onClick={handleAutorizar}>
-            {submitting ? "Autorizando..." : "Autorizar"}
-          </Button>
+          {modo === "senha" ? (
+            <>
+              <div className="space-y-1.5">
+                <Label>Quem vai autorizar</Label>
+                <Select value={userId} onValueChange={(v) => v && setUserId(v)}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue>
+                      {() =>
+                        autorizadores.find((a) => a.id === userId)?.full_name ??
+                        (autorizadores.length === 0 ? "Nenhum admin/gerente disponível" : "Selecione")
+                      }
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {autorizadores.map((a) => (
+                      <SelectItem key={a.id} value={a.id}>
+                        {a.full_name ?? a.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label>Senha</Label>
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAutorizarSenha())}
+                />
+              </div>
+              <Button type="button" className="w-full" disabled={submitting} onClick={handleAutorizarSenha}>
+                {submitting ? "Autorizando..." : "Autorizar"}
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <Label>Código de liberação</Label>
+                <Input
+                  value={codigo}
+                  onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                  placeholder="4 dígitos"
+                  inputMode="numeric"
+                  onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), handleAutorizarCodigo())}
+                />
+              </div>
+              <Button type="button" className="w-full" disabled={submitting} onClick={handleAutorizarCodigo}>
+                {submitting ? "Autorizando..." : "Autorizar"}
+              </Button>
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>

@@ -67,9 +67,9 @@ export function ProductForm({ categorias, marcas, linhas }: ProductFormProps) {
 
   async function onSubmit(values: ProdutoRapidoFormValues) {
     try {
-      const id = await createProduto(values);
+      const { produtoId } = await createProduto(values);
       toast.success("Produto criado.");
-      router.push(`/produtos/${id}`);
+      router.push(`/produtos/${produtoId}`);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Não foi possível salvar.";
       if (message.includes("código interno")) {

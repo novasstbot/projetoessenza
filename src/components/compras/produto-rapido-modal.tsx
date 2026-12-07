@@ -103,7 +103,7 @@ export function ProdutoRapidoForm({
 
   async function onSubmit(values: ProdutoRapidoFormValues) {
     try {
-      const varianteId = await createProduto(values);
+      const { varianteId } = await createProduto(values);
       toast.success("Produto criado.");
       onCreated(varianteId, values.nome, values.codigo_interno, values.custo);
     } catch (error) {

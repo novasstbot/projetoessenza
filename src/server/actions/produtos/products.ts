@@ -130,7 +130,7 @@ export async function createProduto(values: ProdutoRapidoFormValues) {
 
   revalidatePath("/produtos");
 
-  return produto.id as string;
+  return { produtoId: produto.id as string, varianteId: variante.id as string };
 }
 
 // Fase B: edita só os dados gerais do produto principal — variações têm

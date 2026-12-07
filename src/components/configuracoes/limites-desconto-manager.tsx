@@ -38,6 +38,16 @@ function formatLimite(tipo: LimiteDescontoTipo, valor: number) {
     : valor.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
+function formatData(data: string) {
+  return new Date(data + "T00:00:00").toLocaleDateString("pt-BR");
+}
+
+function formatPeriodo(dataInicio: string, dataFim: string) {
+  return dataInicio === dataFim
+    ? formatData(dataInicio)
+    : `${formatData(dataInicio)} até ${formatData(dataFim)}`;
+}
+
 function LimiteFields({
   tipo,
   valor,
@@ -351,20 +361,25 @@ function DataEspecialForm({
   onDone: () => void;
 }) {
   const router = useRouter();
-  const [data, setData] = useState(dataEspecial?.data ?? "");
+  const [dataInicio, setDataInicio] = useState(dataEspecial?.data_inicio ?? "");
+  const [dataFim, setDataFim] = useState(dataEspecial?.data_fim ?? "");
   const [descricao, setDescricao] = useState(dataEspecial?.descricao ?? "");
   const [limiteTipo, setLimiteTipo] = useState<LimiteDescontoTipo>(dataEspecial?.limite_tipo ?? "percentual");
   const [limiteValor, setLimiteValor] = useState(dataEspecial?.limite_valor ?? 20);
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSalvar() {
-    if (!data || descricao.trim().length < 2) {
-      toast.error("Informe a data e uma descrição.");
+    if (!dataInicio || !dataFim || descricao.trim().length < 2) {
+      toast.error("Informe o período (de/até) e uma descrição.");
+      return;
+    }
+    if (dataFim < dataInicio) {
+      toast.error("A data final não pode ser antes da inicial.");
       return;
     }
     setSubmitting(true);
     try {
-      const values = { data, descricao: descricao.trim(), limiteTipo, limiteValor };
+      const values = { dataInicio, dataFim, descricao: descricao.trim(), limiteTipo, limiteValor };
       if (dataEspecial) {
         await updateDataEspecial(dataEspecial.id, values);
       } else {
@@ -382,10 +397,14 @@ function DataEspecialForm({
 
   return (
     <div className="space-y-3 rounded-lg border border-border p-3">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="space-y-1.5">
-          <Label>Data</Label>
-          <Input type="date" value={data} onChange={(e) => setData(e.target.value)} />
+          <Label>De</Label>
+          <Input type="date" value={dataInicio} onChange={(e) => setDataInicio(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label>Até</Label>
+          <Input type="date" value={dataFim} onChange={(e) => setDataFim(e.target.value)} />
         </div>
         <div className="space-y-1.5">
           <Label>Descrição</Label>
@@ -446,7 +465,7 @@ function DataEspecialRow({ dataEspecial }: { dataEspecial: DataEspecialDesconto 
       <div className="flex items-center gap-1.5">
         <div>
           <p className="font-medium text-foreground">
-            {new Date(dataEspecial.data + "T00:00:00").toLocaleDateString("pt-BR")} — {dataEspecial.descricao}
+            {formatPeriodo(dataEspecial.data_inicio, dataEspecial.data_fim)} — {dataEspecial.descricao}
           </p>
           <p className="text-xs text-muted-foreground">
             Até {formatLimite(dataEspecial.limite_tipo, dataEspecial.limite_valor)} por venda

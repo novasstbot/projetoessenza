@@ -127,8 +127,8 @@ export async function getDatasEspeciais() {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("datas_especiais_desconto")
-    .select("id, data, descricao, limite_tipo, limite_valor, ativo")
-    .order("data", { ascending: false });
+    .select("id, data_inicio, data_fim, descricao, limite_tipo, limite_valor, ativo")
+    .order("data_inicio", { ascending: false });
 
   if (error) throw new Error(error.message);
   return data;
@@ -142,7 +142,8 @@ export async function createDataEspecial(values: DataEspecialDescontoFormValues)
   const { data, error } = await supabase
     .from("datas_especiais_desconto")
     .insert({
-      data: parsed.data,
+      data_inicio: parsed.dataInicio,
+      data_fim: parsed.dataFim,
       descricao: parsed.descricao,
       limite_tipo: parsed.limiteTipo,
       limite_valor: parsed.limiteValor,
@@ -150,9 +151,7 @@ export async function createDataEspecial(values: DataEspecialDescontoFormValues)
     .select("id")
     .single();
 
-  if (error) {
-    throw new Error(error.code === "23505" ? "Já existe uma data especial cadastrada pra esse dia." : error.message);
-  }
+  if (error) throw new Error(error.message);
 
   await supabase.from("audit_logs").insert({
     user_id: profile.id,
@@ -172,16 +171,15 @@ export async function updateDataEspecial(id: string, values: DataEspecialDescont
   const { error } = await supabase
     .from("datas_especiais_desconto")
     .update({
-      data: parsed.data,
+      data_inicio: parsed.dataInicio,
+      data_fim: parsed.dataFim,
       descricao: parsed.descricao,
       limite_tipo: parsed.limiteTipo,
       limite_valor: parsed.limiteValor,
     })
     .eq("id", id);
 
-  if (error) {
-    throw new Error(error.code === "23505" ? "Já existe uma data especial cadastrada pra esse dia." : error.message);
-  }
+  if (error) throw new Error(error.message);
 
   await supabase.from("audit_logs").insert({
     user_id: profile.id,

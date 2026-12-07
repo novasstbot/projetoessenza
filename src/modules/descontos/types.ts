@@ -21,7 +21,8 @@ export type LimiteDescontoVendedor = {
 
 export type DataEspecialDesconto = {
   id: string;
-  data: string;
+  data_inicio: string;
+  data_fim: string;
   descricao: string;
   limite_tipo: LimiteDescontoTipo;
   limite_valor: number;

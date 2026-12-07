@@ -8,6 +8,7 @@ import type { ResultadoImportacaoProdutos } from "@/modules/produtos/types";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PARCELAS = [2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 function csvEscape(valor: string): string {
   if (/[;"\n]/.test(valor)) {
@@ -19,8 +20,17 @@ function csvEscape(valor: string): string {
 // id_interno é o id da variação — não muda nunca, por isso é a chave de
 // match na reimportação. É o que permite editar até o código interno e o
 // nome via planilha sem perder a referência de qual produto é qual.
-const CABECALHO_CSV_PRODUTOS =
-  "id_interno;codigo_interno;produto;variacao;categoria;marca;preco_venda;codigo_barras";
+const CABECALHO_CSV_PRODUTOS = [
+  "id_interno",
+  "codigo_interno",
+  "produto",
+  "variacao",
+  "categoria",
+  "marca",
+  "preco_venda",
+  ...PARCELAS.map((p) => `preco_parcela_${p}`),
+  "codigo_barras",
+].join(";");
 
 export async function exportarProdutosCsv(): Promise<string> {
   await requireRole(["admin", "gerente"]);
@@ -29,7 +39,7 @@ export async function exportarProdutosCsv(): Promise<string> {
   const { data, error } = await supabase
     .from("produto_variantes")
     .select(
-      "id, codigo_interno, nome, preco_venda, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
+      "id, codigo_interno, nome, preco_venda, precos_parcelados, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
     )
     .order("codigo_interno");
 
@@ -46,6 +56,7 @@ export async function exportarProdutosCsv(): Promise<string> {
       principal: boolean;
     }[];
     const principal = codigos.find((c) => c.principal) ?? codigos[0];
+    const precosParcelados = (variante.precos_parcelados ?? {}) as Record<string, number>;
 
     linhas.push(
       [
@@ -56,6 +67,9 @@ export async function exportarProdutosCsv(): Promise<string> {
         csvEscape(categoria?.nome ?? ""),
         csvEscape(marca?.nome ?? ""),
         String(variante.preco_venda ?? 0),
+        ...PARCELAS.map((p) =>
+          precosParcelados[String(p)] != null ? String(precosParcelados[String(p)]) : "",
+        ),
         csvEscape(principal?.codigo ?? ""),
       ].join(";"),
     );
@@ -117,6 +131,7 @@ export async function importarProdutosCsv(
   const idxProduto = cabecalho.indexOf("produto");
   const idxVariacao = cabecalho.indexOf("variacao");
   const idxPreco = cabecalho.indexOf("preco_venda");
+  const idxParcelas = PARCELAS.map((p) => cabecalho.indexOf(`preco_parcela_${p}`));
   if (idxId === -1 || idxCodigo === -1 || idxProduto === -1 || idxVariacao === -1) {
     throw new Error(
       "Cabeçalho inválido — esperado ao menos as colunas id_interno, codigo_interno, produto e variacao.",
@@ -181,6 +196,25 @@ export async function importarProdutosCsv(
           p_preco_venda: preco,
         });
         if (rpcError) throw new Error(rpcError.message);
+      }
+
+      for (let i = 0; i < PARCELAS.length; i++) {
+        const idx = idxParcelas[i];
+        if (idx === -1) continue;
+        const textoParcela = (campos[idx] ?? "").trim();
+        if (!textoParcela) continue;
+
+        const valorParcela = Number(textoParcela.replace(",", "."));
+        if (!Number.isFinite(valorParcela) || valorParcela <= 0) {
+          throw new Error(`Preço ${PARCELAS[i]}x inválido.`);
+        }
+
+        const { error: parcelaError } = await supabase.rpc("atualizar_preco_parcelado", {
+          p_variante_id: id,
+          p_parcela: PARCELAS[i],
+          p_valor: valorParcela,
+        });
+        if (parcelaError) throw new Error(parcelaError.message);
       }
 
       resultado.atualizados++;

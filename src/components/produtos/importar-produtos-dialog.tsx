@@ -67,10 +67,11 @@ export function ImportarProdutosDialog() {
             coluna <span className="font-medium text-foreground">id_interno</span> — não edite
             essa coluna. As colunas{" "}
             <span className="font-medium text-foreground">
-              codigo_interno, produto, variacao e preco_venda
+              codigo_interno, produto, variacao, preco_venda e preco_parcela_2 a preco_parcela_10
             </span>{" "}
-            são atualizadas com o que estiver na planilha. Categoria, marca e código de barras do
-            arquivo são só referência e não são alterados.
+            são atualizadas com o que estiver na planilha (parcela em branco fica como está, não
+            apaga o valor já salvo). Categoria, marca e código de barras do arquivo são só
+            referência e não são alterados.
           </p>
 
           <label className="flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground hover:bg-muted/50">

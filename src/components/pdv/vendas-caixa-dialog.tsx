@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { History, Receipt } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Ban, History, Receipt } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -11,7 +13,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { getVendasCaixa } from "@/server/actions/pdv/vendas";
+import { Input } from "@/components/ui/input";
+import { getVendasCaixa, cancelarVenda } from "@/server/actions/pdv/vendas";
 import type { VendaCaixa } from "@/modules/pdv/types";
 
 function formatCurrency(value: number) {
@@ -32,13 +35,97 @@ function temFormaPagamento(venda: VendaCaixa, dinheiro: boolean) {
   );
 }
 
-function VendasList({ caixaId }: { caixaId: string }) {
+function CancelarVendaInline({
+  podeCancelarDireto,
+  onConfirm,
+  onCancelar,
+}: {
+  podeCancelarDireto: boolean;
+  onConfirm: (motivo: string, codigoAutorizacao?: string) => Promise<void>;
+  onCancelar: () => void;
+}) {
+  const [motivo, setMotivo] = useState("");
+  const [codigo, setCodigo] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  return (
+    <div className="mt-2 space-y-1.5">
+      <Input
+        autoFocus
+        value={motivo}
+        onChange={(e) => setMotivo(e.target.value)}
+        placeholder="Motivo do cancelamento..."
+        className="h-8 text-sm"
+      />
+      {!podeCancelarDireto && (
+        <Input
+          value={codigo}
+          onChange={(e) => setCodigo(e.target.value.replace(/\D/g, "").slice(0, 4))}
+          placeholder="Código de liberação (peça a um admin/gerente)"
+          inputMode="numeric"
+          className="h-8 text-sm"
+        />
+      )}
+      <div className="flex items-center gap-1.5">
+        <Button
+          type="button"
+          size="sm"
+          disabled={submitting}
+          onClick={async () => {
+            if (motivo.trim().length < 3) {
+              toast.error("Descreva o motivo.");
+              return;
+            }
+            if (!podeCancelarDireto && codigo.trim().length !== 4) {
+              toast.error("Informe o código de liberação de 4 dígitos.");
+              return;
+            }
+            setSubmitting(true);
+            await onConfirm(motivo.trim(), podeCancelarDireto ? undefined : codigo.trim());
+            setSubmitting(false);
+          }}
+        >
+          {submitting ? "..." : "Confirmar"}
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onCancelar} disabled={submitting}>
+          Voltar
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function VendasList({
+  caixaId,
+  podeCancelarDireto,
+}: {
+  caixaId: string;
+  podeCancelarDireto: boolean;
+}) {
+  const router = useRouter();
   const [vendas, setVendas] = useState<VendaCaixa[] | null>(null);
   const [filtro, setFiltro] = useState<"todas" | "dinheiro" | "outras">("todas");
+  const [cancelandoId, setCancelandoId] = useState<string | null>(null);
+
+  const recarregar = () =>
+    getVendasCaixa(caixaId).then((data) => setVendas(data as unknown as VendaCaixa[]));
 
   useEffect(() => {
-    getVendasCaixa(caixaId).then((data) => setVendas(data as unknown as VendaCaixa[]));
+    recarregar();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [caixaId]);
+
+  async function confirmarCancelarVenda(vendaId: string, motivo: string, codigoAutorizacao?: string) {
+    try {
+      await cancelarVenda(vendaId, { motivo, codigoAutorizacao });
+      toast.success("Venda cancelada.");
+      setCancelandoId(null);
+      recarregar();
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível cancelar a venda.");
+    }
+  }
 
   if (vendas === null) {
     return <p className="py-6 text-center text-sm text-muted-foreground">Carregando...</p>;
@@ -103,27 +190,51 @@ function VendasList({ caixaId }: { caixaId: string }) {
               [
                 ...new Set(venda.venda_pagamentos.map((p) => p.formas_pagamento?.nome ?? "—")),
               ].join(" + ") || "—";
+            const podeCancelarEssa = venda.status === "concluida";
+            const cancelando = cancelandoId === venda.id;
             return (
-              <div key={venda.id} className="flex items-center justify-between py-2 text-sm">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-foreground">{formatTime(venda.created_at)}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {venda.customers?.full_name ?? "Venda avulsa"}
-                  </span>
-                  {venda.status === "cancelada" && <Badge variant="outline">Cancelada</Badge>}
+              <div key={venda.id} className="py-2 text-sm">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-foreground">{formatTime(venda.created_at)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {venda.customers?.full_name ?? "Venda avulsa"}
+                    </span>
+                    {venda.status === "cancelada" && <Badge variant="outline">Cancelada</Badge>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-muted-foreground">{formaPagamento}</span>
+                    <span
+                      className={
+                        venda.status === "cancelada"
+                          ? "font-medium text-muted-foreground line-through"
+                          : "font-medium text-foreground"
+                      }
+                    >
+                      {formatCurrency(venda.total)}
+                    </span>
+                    {podeCancelarEssa && !cancelando && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Cancelar venda"
+                        onClick={() => setCancelandoId(venda.id)}
+                      >
+                        <Ban className="size-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-muted-foreground">{formaPagamento}</span>
-                  <span
-                    className={
-                      venda.status === "cancelada"
-                        ? "font-medium text-muted-foreground line-through"
-                        : "font-medium text-foreground"
+                {cancelando && (
+                  <CancelarVendaInline
+                    podeCancelarDireto={podeCancelarDireto}
+                    onConfirm={(motivo, codigoAutorizacao) =>
+                      confirmarCancelarVenda(venda.id, motivo, codigoAutorizacao)
                     }
-                  >
-                    {formatCurrency(venda.total)}
-                  </span>
-                </div>
+                    onCancelar={() => setCancelandoId(null)}
+                  />
+                )}
               </div>
             );
           })
@@ -133,7 +244,13 @@ function VendasList({ caixaId }: { caixaId: string }) {
   );
 }
 
-export function VendasCaixaDialog({ caixaId }: { caixaId: string }) {
+export function VendasCaixaDialog({
+  caixaId,
+  podeCancelarDireto,
+}: {
+  caixaId: string;
+  podeCancelarDireto: boolean;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -150,7 +267,7 @@ export function VendasCaixaDialog({ caixaId }: { caixaId: string }) {
         <DialogHeader>
           <DialogTitle>Vendas deste caixa</DialogTitle>
         </DialogHeader>
-        {open && <VendasList caixaId={caixaId} />}
+        {open && <VendasList caixaId={caixaId} podeCancelarDireto={podeCancelarDireto} />}
       </DialogContent>
     </Dialog>
   );

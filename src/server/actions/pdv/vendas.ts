@@ -3,9 +3,12 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth/session";
-import { finalizarVendaSchema, type FinalizarVendaValues } from "@/modules/pdv/schemas";
-import { estornoSchema, type EstornoFormValues } from "@/modules/financeiro/schemas";
-
+import {
+  finalizarVendaSchema,
+  cancelarVendaSchema,
+  type FinalizarVendaValues,
+  type CancelarVendaValues,
+} from "@/modules/pdv/schemas";
 export async function finalizarVenda(values: FinalizarVendaValues) {
   await requireRole(["admin", "gerente", "vendedor"]);
   const parsed = finalizarVendaSchema.parse(values);
@@ -49,14 +52,15 @@ export async function getVendasCaixa(caixaId: string) {
   return data;
 }
 
-export async function cancelarVenda(vendaId: string, values: EstornoFormValues) {
-  await requireRole(["admin", "gerente"]);
-  const parsed = estornoSchema.parse(values);
+export async function cancelarVenda(vendaId: string, values: CancelarVendaValues) {
+  await requireRole(["admin", "gerente", "vendedor"]);
+  const parsed = cancelarVendaSchema.parse(values);
 
   const supabase = await createClient();
   const { error } = await supabase.rpc("cancelar_venda", {
     p_venda_id: vendaId,
     p_motivo: parsed.motivo,
+    p_codigo_autorizacao: parsed.codigoAutorizacao || null,
   });
 
   if (error) {
@@ -66,4 +70,17 @@ export async function cancelarVenda(vendaId: string, values: EstornoFormValues) 
   revalidatePath("/pdv");
   revalidatePath("/estoque");
   revalidatePath("/caixa");
+}
+
+export async function gerarCodigoCancelamento() {
+  await requireRole(["admin", "gerente"]);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("gerar_codigo_cancelamento");
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  return data as string;
 }

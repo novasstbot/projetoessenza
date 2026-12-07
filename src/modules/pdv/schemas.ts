@@ -26,3 +26,9 @@ export const finalizarVendaSchema = z.object({
   autorizacaoId: z.string().uuid().optional(),
 });
 export type FinalizarVendaValues = z.infer<typeof finalizarVendaSchema>;
+
+export const cancelarVendaSchema = z.object({
+  motivo: z.string().min(3, "Descreva o motivo"),
+  codigoAutorizacao: z.string().optional(),
+});
+export type CancelarVendaValues = z.infer<typeof cancelarVendaSchema>;

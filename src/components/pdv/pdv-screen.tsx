@@ -11,6 +11,7 @@ import { ProductSearch } from "@/components/pdv/product-search";
 import { CartTable } from "@/components/pdv/cart-table";
 import { PaymentDialog } from "@/components/pdv/payment-dialog";
 import { VendasCaixaDialog } from "@/components/pdv/vendas-caixa-dialog";
+import { GerarCodigoCancelamentoDialog } from "@/components/pdv/gerar-codigo-cancelamento-dialog";
 import { SangriaDialog } from "@/components/caixa/sangria-dialog";
 import { SuprimentoDialog } from "@/components/caixa/suprimento-dialog";
 import { DespesaDialog } from "@/components/caixa/despesa-dialog";
@@ -33,6 +34,7 @@ export function PdvScreen({
   saldoCofreNaAbertura,
   esperado,
   contasSuprimento,
+  canManage,
 }: {
   produtos: ProdutoPdv[];
   formasPagamento: FormaPagamento[];
@@ -44,6 +46,7 @@ export function PdvScreen({
   saldoCofreNaAbertura: number | null;
   esperado: number;
   contasSuprimento: ContaFinanceira[];
+  canManage: boolean;
 }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [descontoModo, setDescontoModo] = useState<"valor" | "percentual">("valor");
@@ -117,7 +120,8 @@ export function PdvScreen({
               })}
             </span>
             <div className="flex items-center gap-1.5">
-              <VendasCaixaDialog caixaId={caixaId} />
+              {canManage && <GerarCodigoCancelamentoDialog />}
+              <VendasCaixaDialog caixaId={caixaId} podeCancelarDireto={canManage} />
               <FechamentoDialog
                 caixaId={caixaId}
                 esperado={esperado}

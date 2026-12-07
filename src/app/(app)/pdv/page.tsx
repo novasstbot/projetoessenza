@@ -164,6 +164,7 @@ export default async function PdvPage() {
         saldoCofreNaAbertura={caixa.saldo_cofre_na_abertura}
         esperado={esperado}
         contasSuprimento={(contasFinanceiras as ContaFinanceira[]) ?? []}
+        canManage={canManage}
       />
       <CaixasFechadosHoje caixas={caixasFechadosHoje} canManage={canManage} />
     </div>

@@ -20,15 +20,11 @@ import { resolverThumb, resolverMedium } from "@/lib/produtos/imagem";
 import { ImagemLightbox } from "@/components/produtos/imagem-lightbox";
 import { ParcelaInput } from "@/components/produtos/parcela-input";
 import { SortableTh, toggleSort, type SortState } from "@/components/ui/sortable-th";
+import { PARCELAS, labelParcela } from "@/modules/produtos/parcelas";
 import type { Categoria, Marca, ProdutoComVariantes } from "@/modules/produtos/types";
 
 const ALL = "all";
 type SortKey = "produto" | "codigo" | "custo" | "preco" | "status";
-const PARCELAS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
-
-function labelParcela(p: number) {
-  return p === 1 ? "1x Crédito" : `${p}x`;
-}
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);

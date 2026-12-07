@@ -4,11 +4,11 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth/session";
 import { unwrapRelacao } from "@/lib/supabase/relations";
+import { PARCELAS } from "@/modules/produtos/parcelas";
 import type { ResultadoImportacaoProdutos } from "@/modules/produtos/types";
 
 const TAMANHO_MAXIMO = 10 * 1024 * 1024;
 const REGEX_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const PARCELAS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 function csvEscape(valor: string): string {
   if (/[;"\n]/.test(valor)) {

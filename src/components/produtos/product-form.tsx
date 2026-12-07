@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
@@ -26,7 +28,9 @@ import {
 import { BarcodeScannerButton } from "@/components/produtos/barcode-scanner-button";
 import { SugerirCodigoInterno } from "@/components/produtos/sugerir-codigo-interno";
 import { createProduto } from "@/server/actions/produtos/products";
+import { updatePrecoParcelado } from "@/server/actions/produtos/precos-parcelados";
 import { produtoRapidoSchema, type ProdutoRapidoFormValues } from "@/modules/produtos/schemas";
+import { PARCELAS, labelParcela } from "@/modules/produtos/parcelas";
 import type { Categoria, Linha, Marca } from "@/modules/produtos/types";
 
 const NONE = "none";
@@ -65,9 +69,26 @@ export function ProductForm({ categorias, marcas, linhas }: ProductFormProps) {
   const margem =
     precoVenda > 0 ? (((precoVenda - custo) / precoVenda) * 100).toFixed(1) : null;
 
+  const [mostrarParcelas, setMostrarParcelas] = useState(false);
+  const [precosParcelados, setPrecosParcelados] = useState<Record<number, number>>({});
+
   async function onSubmit(values: ProdutoRapidoFormValues) {
     try {
-      const { produtoId } = await createProduto(values);
+      const { produtoId, varianteId } = await createProduto(values);
+
+      const entradas = Object.entries(precosParcelados).filter(([, valor]) => valor > 0);
+      for (const [parcela, valor] of entradas) {
+        try {
+          await updatePrecoParcelado(varianteId, Number(parcela), valor);
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? `Preço ${labelParcela(Number(parcela))}: ${error.message}`
+              : `Não foi possível salvar o preço ${labelParcela(Number(parcela))}.`,
+          );
+        }
+      }
+
       toast.success("Produto criado.");
       router.push(`/produtos/${produtoId}`);
     } catch (error) {
@@ -311,6 +332,30 @@ export function ProductForm({ categorias, marcas, linhas }: ProductFormProps) {
               </FormItem>
             )}
           />
+        </div>
+
+        <div className="space-y-2">
+          <button
+            type="button"
+            onClick={() => setMostrarParcelas((v) => !v)}
+            className="flex items-center gap-1 text-sm text-primary hover:underline"
+          >
+            {mostrarParcelas ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}
+            {mostrarParcelas ? "Ocultar parcelas" : "Mostrar parcelas"}
+          </button>
+          {mostrarParcelas && (
+            <div className="grid grid-cols-2 gap-3 rounded-lg border border-border p-3 sm:grid-cols-5">
+              {PARCELAS.map((p) => (
+                <div key={p} className="space-y-1">
+                  <label className="text-xs text-muted-foreground">{labelParcela(p)}</label>
+                  <CurrencyInput
+                    value={precosParcelados[p] ?? 0}
+                    onChange={(valor) => setPrecosParcelados((prev) => ({ ...prev, [p]: valor }))}
+                  />
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         <FormField

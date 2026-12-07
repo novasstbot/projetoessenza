@@ -17,6 +17,12 @@ import {
   type ConfiguracaoEmpresa,
 } from "@/server/actions/configuracoes/empresa";
 
+// Exibe com vírgula (padrão BR) mesmo guardando como number com ponto —
+// na hora de salvar aceita os dois (vírgula ou ponto).
+function formatPercentual(value: number) {
+  return value.toLocaleString("pt-BR", { maximumFractionDigits: 6 });
+}
+
 export function ConfiguracaoEmpresaManager({ empresa }: { empresa: ConfiguracaoEmpresa }) {
   const router = useRouter();
   const inputRef = useRef<HTMLInputElement>(null);
@@ -25,12 +31,12 @@ export function ConfiguracaoEmpresaManager({ empresa }: { empresa: ConfiguracaoE
   const [endereco, setEndereco] = useState(empresa.endereco ?? "");
   const [telefone, setTelefone] = useState(empresa.telefone ?? "");
   const [email, setEmail] = useState(empresa.email ?? "");
-  const [margem, setMargem] = useState(String(empresa.margem_padrao_preco_venda));
+  const [margem, setMargem] = useState(formatPercentual(empresa.margem_padrao_preco_venda));
   const [custoOperacional, setCustoOperacional] = useState(
-    String(empresa.custo_operacional_percentual),
+    formatPercentual(empresa.custo_operacional_percentual),
   );
   const [provisaoTributaria, setProvisaoTributaria] = useState(
-    String(empresa.provisao_tributaria_percentual),
+    formatPercentual(empresa.provisao_tributaria_percentual),
   );
   const [submitting, setSubmitting] = useState(false);
   const [enviandoLogo, setEnviandoLogo] = useState(false);

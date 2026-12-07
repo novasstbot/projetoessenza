@@ -24,7 +24,11 @@ import type { Categoria, Marca, ProdutoComVariantes } from "@/modules/produtos/t
 
 const ALL = "all";
 type SortKey = "produto" | "codigo" | "custo" | "preco" | "status";
-const PARCELAS = [2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const PARCELAS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+
+function labelParcela(p: number) {
+  return p === 1 ? "1x Crédito" : `${p}x`;
+}
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -199,7 +203,7 @@ export function ProductsTable({
                 className="px-4 py-2.5"
               />
               <SortableTh
-                label="Preço"
+                label="Valor (Pix/Dinheiro)"
                 sortKey="preco"
                 sort={sort}
                 onSort={(key) => setSort((prev) => toggleSort(prev, key))}
@@ -208,7 +212,7 @@ export function ProductsTable({
               {mostrarParcelas &&
                 PARCELAS.map((p) => (
                   <th key={p} className="px-2 py-2.5 text-center font-medium whitespace-nowrap">
-                    {p}x
+                    {labelParcela(p)}
                   </th>
                 ))}
               <SortableTh

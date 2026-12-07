@@ -21,6 +21,7 @@ export async function finalizarVenda(values: FinalizarVendaValues) {
     p_desconto: parsed.desconto,
     p_cliente_id: parsed.clienteId ?? null,
     p_autorizacao_id: parsed.autorizacaoId ?? null,
+    p_parcela: parsed.tipoPagamento === "parcelado" ? parsed.parcela ?? null : null,
   });
 
   if (error) {

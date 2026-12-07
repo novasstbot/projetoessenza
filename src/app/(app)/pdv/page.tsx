@@ -82,7 +82,7 @@ export default async function PdvPage() {
       supabase
         .from("produto_variantes")
         .select(
-          "id, nome, codigo_interno, preco_venda, produto_codigos_barra(codigo, principal), variante_imagens(id, path_thumb, principal, ordem), produtos!inner(ativo, produto_imagens(id, path_thumb, principal, ordem), categorias(imagem_thumb))",
+          "id, nome, codigo_interno, preco_venda, precos_parcelados, produto_codigos_barra(codigo, principal), variante_imagens(id, path_thumb, principal, ordem), produtos!inner(ativo, produto_imagens(id, path_thumb, principal, ordem), categorias(imagem_thumb))",
         )
         .eq("ativo", true)
         .eq("produtos.ativo", true)
@@ -141,6 +141,7 @@ export default async function PdvPage() {
       codigo_interno: v.codigo_interno,
       codigo_ean: codigoPrincipal?.codigo ?? null,
       preco_venda: v.preco_venda,
+      precos_parcelados: (v.precos_parcelados as Record<string, number>) ?? {},
       quantidade_atual: estoquePorVariante.get(v.id) ?? 0,
       imagem_thumb: resolverThumb(
         { variante_imagens: v.variante_imagens },

@@ -18,6 +18,7 @@ export type ProdutoPdv = {
   codigo_interno: string;
   codigo_ean: string | null;
   preco_venda: number;
+  precos_parcelados: Record<string, number>;
   quantidade_atual: number;
   imagem_thumb: string | null;
 };

@@ -9,6 +9,7 @@ export const pagamentoSchema = z.object({
   forma_pagamento_id: z.string().uuid(),
   valor: z.number().positive(),
   operadora_modalidade_id: z.string().uuid().optional(),
+  vencimento: z.string().optional(),
 });
 
 export const finalizarVendaSchema = z.object({
@@ -24,6 +25,8 @@ export const finalizarVendaSchema = z.object({
   desconto: z.number().min(0).default(0),
   clienteId: z.string().uuid().optional(),
   autorizacaoId: z.string().uuid().optional(),
+  tipoPagamento: z.enum(["a_vista", "parcelado"]).default("a_vista"),
+  parcela: z.number().int().min(1).max(10).optional(),
 });
 export type FinalizarVendaValues = z.infer<typeof finalizarVendaSchema>;
 

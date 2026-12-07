@@ -41,8 +41,11 @@ import {
   type ClienteRapidoFormValues,
 } from "@/modules/clientes/schemas";
 import { modalidadeLabels } from "@/modules/financeiro/types";
+import { PARCELAS, labelParcela } from "@/modules/produtos/parcelas";
 import type { CartItem, ClientePdv, FormaPagamento } from "@/modules/pdv/types";
 import type { OperadoraCartao } from "@/modules/financeiro/types";
+
+type TipoPagamento = "a_vista" | "parcelado";
 
 type ModalidadeOpcao = {
   id: string;
@@ -76,7 +79,38 @@ type PaymentLine = {
   forma_pagamento_id: string;
   valor: number;
   operadora_modalidade_id?: string;
+  vencimento?: string;
 };
+
+// À vista cobra o preço Pix/Dinheiro; parcelado cobra o preço daquela
+// quantidade de parcelas (cadastrado no produto) — preços diferentes,
+// não é só dividir o valor à vista em N vezes.
+function precoItem(produto: CartItem["produto"], tipoPagamento: TipoPagamento, parcela: number) {
+  if (tipoPagamento === "a_vista") return produto.preco_venda;
+  return produto.precos_parcelados[String(parcela)] ?? 0;
+}
+
+function calcularSubtotal(items: CartItem[], tipoPagamento: TipoPagamento, parcela: number) {
+  return items.reduce((sum, i) => sum + precoItem(i.produto, tipoPagamento, parcela) * i.quantidade, 0);
+}
+
+// Divide igual entre as N parcelas, com o resto do arredondamento na
+// última — mesma regra já usada no parcelamento de compras.
+function splitParcelas(total: number, n: number) {
+  const base = Math.floor((total / n) * 100) / 100;
+  const resto = Math.round((total - base * n) * 100) / 100;
+  return Array.from({ length: n }, (_, i) => (i === n - 1 ? Math.round((base + resto) * 100) / 100 : base));
+}
+
+function todayIso() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function addDays(iso: string, dias: number) {
+  const d = new Date(iso + "T00:00:00");
+  d.setDate(d.getDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
 
 function NovoClienteForm({
   onCreated,
@@ -309,9 +343,16 @@ function PaymentForm({
   onSuccess: () => void;
 }) {
   const router = useRouter();
-  const subtotal = items.reduce((sum, i) => sum + i.produto.preco_venda * i.quantidade, 0);
+  const [tipoPagamento, setTipoPagamento] = useState<TipoPagamento>("a_vista");
+  const [quantidadeParcelas, setQuantidadeParcelas] = useState(2);
+  const subtotal = calcularSubtotal(items, tipoPagamento, quantidadeParcelas);
   const total = Math.max(subtotal - desconto, 0);
   const opcoesModalidade = useMemo(() => montarOpcoesModalidade(operadoras), [operadoras]);
+  const formasSemOperadora = useMemo(
+    () => formasPagamento.filter((f) => !f.usa_operadora),
+    [formasPagamento],
+  );
+  const formasParaLinha = tipoPagamento === "parcelado" ? formasSemOperadora : formasPagamento;
 
   const [lines, setLines] = useState<PaymentLine[]>(() => [
     { id: crypto.randomUUID(), forma_pagamento_id: formasPagamento[0]?.id ?? "", valor: total },
@@ -322,6 +363,41 @@ function PaymentForm({
 
   const alocado = lines.reduce((sum, l) => sum + l.valor, 0);
   const restante = Math.round((total - alocado) * 100) / 100;
+
+  function gerarLinhasParceladas(n: number, totalAlvo: number) {
+    const hoje = todayIso();
+    setLines(
+      splitParcelas(totalAlvo, n).map((valor, i) => ({
+        id: crypto.randomUUID(),
+        forma_pagamento_id: formasSemOperadora[0]?.id ?? "",
+        valor,
+        vencimento: i === 0 ? hoje : "",
+      })),
+    );
+  }
+
+  function aplicarTipoPagamento(tipo: TipoPagamento) {
+    setTipoPagamento(tipo);
+    const novoTotal = Math.max(calcularSubtotal(items, tipo, quantidadeParcelas) - desconto, 0);
+    if (tipo === "a_vista") {
+      setLines([{ id: crypto.randomUUID(), forma_pagamento_id: formasPagamento[0]?.id ?? "", valor: novoTotal }]);
+    } else {
+      gerarLinhasParceladas(quantidadeParcelas, novoTotal);
+    }
+  }
+
+  function aplicarQuantidadeParcelas(n: number) {
+    setQuantidadeParcelas(n);
+    const novoTotal = Math.max(calcularSubtotal(items, "parcelado", n) - desconto, 0);
+    gerarLinhasParceladas(n, novoTotal);
+  }
+
+  function preencherDatas() {
+    setLines((prev) => {
+      const base = prev[0]?.vencimento || todayIso();
+      return prev.map((l, i) => (i === 0 ? { ...l, vencimento: base } : { ...l, vencimento: addDays(base, 30 * i) }));
+    });
+  }
 
   function addLine() {
     setLines((prev) => [
@@ -345,6 +421,10 @@ function PaymentForm({
   const linhaCartaoSemModalidade = lines.some(
     (l) => formasPagamento.find((f) => f.id === l.forma_pagamento_id)?.usa_operadora && !l.operadora_modalidade_id,
   );
+  const itemSemPrecoParcelado =
+    tipoPagamento === "parcelado" &&
+    items.find((i) => !(i.produto.precos_parcelados[String(quantidadeParcelas)] > 0));
+  const parcelaSemData = tipoPagamento === "parcelado" && lines.some((l) => !l.vencimento);
 
   function montarPayload(autorizacaoId?: string) {
     return {
@@ -353,16 +433,29 @@ function PaymentForm({
         forma_pagamento_id: l.forma_pagamento_id,
         valor: l.valor,
         operadora_modalidade_id: l.operadora_modalidade_id,
+        vencimento: tipoPagamento === "parcelado" ? l.vencimento : undefined,
       })),
       desconto,
       clienteId: clienteId ?? undefined,
       autorizacaoId,
+      tipoPagamento,
+      parcela: tipoPagamento === "parcelado" ? quantidadeParcelas : undefined,
     };
   }
 
   async function handleFinalizar(autorizacaoId?: string) {
     if (linhaCartaoSemModalidade) {
       toast.error("Selecione a operadora/modalidade do cartão em todas as linhas de cartão.");
+      return;
+    }
+    if (itemSemPrecoParcelado) {
+      toast.error(
+        `"${itemSemPrecoParcelado.produto.nome}" não tem preço configurado pra ${labelParcela(quantidadeParcelas)}.`,
+      );
+      return;
+    }
+    if (parcelaSemData) {
+      toast.error("Informe a data de vencimento de todas as parcelas.");
       return;
     }
     setSubmitting(true);
@@ -390,8 +483,61 @@ function PaymentForm({
         <ClientePicker clientes={clientes} clienteId={clienteId} onChange={setClienteId} />
       </div>
 
+      <div className="space-y-1.5">
+        <Label>Tipo de pagamento</Label>
+        <div className="flex gap-1">
+          <Button
+            type="button"
+            size="sm"
+            variant={tipoPagamento === "a_vista" ? "default" : "outline"}
+            onClick={() => aplicarTipoPagamento("a_vista")}
+          >
+            À vista
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant={tipoPagamento === "parcelado" ? "default" : "outline"}
+            onClick={() => aplicarTipoPagamento("parcelado")}
+          >
+            Parcelado
+          </Button>
+        </div>
+      </div>
+
+      {tipoPagamento === "parcelado" && (
+        <div className="flex items-end gap-2">
+          <div className="flex-1 space-y-1.5">
+            <Label>Quantidade de parcelas</Label>
+            <Select
+              value={String(quantidadeParcelas)}
+              onValueChange={(value) => value && aplicarQuantidadeParcelas(Number(value))}
+            >
+              <SelectTrigger className="w-full">
+                <SelectValue>{() => labelParcela(quantidadeParcelas)}</SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {PARCELAS.map((p) => (
+                  <SelectItem key={p} value={String(p)}>
+                    {labelParcela(p)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <Button type="button" variant="outline" size="sm" onClick={preencherDatas}>
+            Preencher datas
+          </Button>
+        </div>
+      )}
+
+      <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2 text-sm">
+        <span className="text-muted-foreground">Total a pagar</span>
+        <span className="font-semibold text-foreground">{formatCurrency(total)}</span>
+      </div>
+
       {lines.map((line) => {
-        const forma = formasPagamento.find((f) => f.id === line.forma_pagamento_id);
+        const forma = formasParaLinha.find((f) => f.id === line.forma_pagamento_id);
         const modalidadeSelecionada = opcoesModalidade.find((o) => o.id === line.operadora_modalidade_id);
         return (
           <div key={line.id} className="space-y-1.5">
@@ -409,7 +555,7 @@ function PaymentForm({
                     <SelectValue>{() => forma?.nome ?? "Selecione"}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {formasPagamento.map((f) => (
+                    {formasParaLinha.map((f) => (
                       <SelectItem key={f.id} value={f.id}>
                         {f.nome}
                       </SelectItem>
@@ -421,7 +567,7 @@ function PaymentForm({
                 <Label className="block h-5 leading-5">Valor</Label>
                 <CurrencyInput value={line.valor} onChange={(valor) => updateLine(line.id, { valor })} />
               </div>
-              {lines.length > 1 && (
+              {lines.length > 1 && tipoPagamento === "a_vista" && (
                 <Button
                   type="button"
                   variant="ghost"
@@ -434,6 +580,17 @@ function PaymentForm({
                 </Button>
               )}
             </div>
+
+            {tipoPagamento === "parcelado" && (
+              <div className="space-y-1.5">
+                <Label className="block h-5 leading-5">Vencimento</Label>
+                <Input
+                  type="date"
+                  value={line.vencimento ?? ""}
+                  onChange={(e) => updateLine(line.id, { vencimento: e.target.value })}
+                />
+              </div>
+            )}
 
             {forma?.usa_operadora && (
               <div className="space-y-1">
@@ -466,10 +623,12 @@ function PaymentForm({
         );
       })}
 
-      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addLine}>
-        <Plus className="size-3.5" />
-        Dividir pagamento
-      </Button>
+      {tipoPagamento === "a_vista" && (
+        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={addLine}>
+          <Plus className="size-3.5" />
+          Dividir pagamento
+        </Button>
+      )}
 
       <div className="flex items-center justify-between border-t border-border pt-3 text-sm">
         <span className="text-muted-foreground">Restante</span>
@@ -481,7 +640,14 @@ function PaymentForm({
       <Button
         type="button"
         className="w-full"
-        disabled={restante !== 0 || submitting || items.length === 0 || linhaCartaoSemModalidade}
+        disabled={
+          restante !== 0 ||
+          submitting ||
+          items.length === 0 ||
+          linhaCartaoSemModalidade ||
+          Boolean(itemSemPrecoParcelado) ||
+          parcelaSemData
+        }
         onClick={() => handleFinalizar()}
       >
         {submitting ? "Finalizando..." : "Finalizar venda"}
@@ -518,16 +684,13 @@ export function PaymentDialog({
   clientes: ClientePdv[];
   onSuccess: () => void;
 }) {
-  const subtotal = items.reduce((sum, i) => sum + i.produto.preco_venda * i.quantidade, 0);
-  const total = Math.max(subtotal - desconto, 0);
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <CreditCard className="size-4" />
-            Pagamento — {formatCurrency(total)}
+            Pagamento
           </DialogTitle>
         </DialogHeader>
 

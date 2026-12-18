@@ -120,17 +120,17 @@ export default async function DashboardPage() {
   const custoMes = itensMes.reduce((sum, i) => sum + i.custo_unitario * i.quantidade, 0);
   const margemEstimada = receitaMes > 0 ? ((receitaMes - custoMes) / receitaMes) * 100 : 0;
 
-  const vendasPorProduto = new Map<string, { nome: string; total: number }>();
+  const vendasPorProduto = new Map<string, { nome: string; quantidade: number }>();
   for (const item of itensMes) {
     const atual = vendasPorProduto.get(item.variante_id) ?? {
       nome: item.produto_variantes?.nome ?? "—",
-      total: 0,
+      quantidade: 0,
     };
-    atual.total += item.preco_unitario * item.quantidade;
+    atual.quantidade += item.quantidade;
     vendasPorProduto.set(item.variante_id, atual);
   }
   const topProdutos = [...vendasPorProduto.values()]
-    .sort((a, b) => b.total - a.total)
+    .sort((a, b) => b.quantidade - a.quantidade)
     .slice(0, 5);
 
   const salesChartData = Array.from({ length: 7 }).map((_, i) => {
@@ -218,7 +218,7 @@ export default async function DashboardPage() {
                 <div key={produto.nome} className="flex items-center justify-between text-sm">
                   <span className="text-foreground">{produto.nome}</span>
                   <span className="font-medium text-muted-foreground">
-                    {formatCurrency(produto.total)}
+                    {produto.quantidade} un.
                   </span>
                 </div>
               ))

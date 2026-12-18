@@ -78,6 +78,12 @@ export type ProdutoComVariantes = Produto & {
 
 export type VarianteDetalhada = VarianteComCodigos & { quantidade_atual: number };
 
+export type ResumoExclusaoProduto = {
+  vendas: number;
+  compras: number;
+  estoque: number;
+};
+
 // Número é a posição do lote na fila de compras dessa variação (1 = mais
 // antigo), estável mesmo depois que o lote esgota — por isso aqui aparecem
 // tanto lotes ativos quanto esgotados, pra formar o histórico completo.

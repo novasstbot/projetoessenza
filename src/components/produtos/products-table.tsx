@@ -18,6 +18,7 @@ import {
 import { toggleProdutoAtivo } from "@/server/actions/produtos/products";
 import { resolverThumb, resolverMedium } from "@/lib/produtos/imagem";
 import { ImagemLightbox } from "@/components/produtos/imagem-lightbox";
+import { ExcluirProdutoDialog } from "@/components/produtos/excluir-produto-dialog";
 import { ParcelaInput } from "@/components/produtos/parcela-input";
 import { SortableTh, toggleSort, type SortState } from "@/components/ui/sortable-th";
 import { PARCELAS, labelParcela } from "@/modules/produtos/parcelas";
@@ -325,6 +326,7 @@ export function ProductsTable({
                               <Eye className="size-4" />
                             )}
                           </Button>
+                          <ExcluirProdutoDialog produtoId={produto.id} produtoNome={produto.nome} />
                         </div>
                       </td>
                     )}

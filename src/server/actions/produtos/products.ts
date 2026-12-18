@@ -9,6 +9,7 @@ import {
   type ProdutoRapidoFormValues,
   type ProdutoFormValues,
 } from "@/modules/produtos/schemas";
+import type { ResumoExclusaoProduto } from "@/modules/produtos/types";
 
 export async function getCodigosInternosExistentes() {
   await requireRole(["admin", "gerente"]);
@@ -183,6 +184,75 @@ export async function toggleProdutoAtivo(id: string, ativo: boolean) {
     entity: "produtos",
     entity_id: id,
   });
+
+  revalidatePath("/produtos");
+}
+
+// Vínculos que a UI mostra antes de confirmar a exclusão — vendas/compras já
+// registradas continuam intocadas no financeiro mesmo depois de excluído.
+export async function getResumoExclusaoProduto(produtoId: string): Promise<ResumoExclusaoProduto> {
+  await requireRole(["admin", "gerente"]);
+  const supabase = await createClient();
+
+  const { data: variantes } = await supabase
+    .from("produto_variantes")
+    .select("id")
+    .eq("produto_id", produtoId);
+  const varianteIds = (variantes ?? []).map((v) => v.id as string);
+
+  if (varianteIds.length === 0) {
+    return { vendas: 0, compras: 0, estoque: 0 };
+  }
+
+  const [{ data: itensVenda }, { data: itensCompra }, { data: estoque }] = await Promise.all([
+    supabase.from("itens_venda").select("venda_id").in("variante_id", varianteIds),
+    supabase.from("itens_compra").select("compra_id").in("variante_id", varianteIds),
+    supabase.from("estoque_atual").select("quantidade_atual").in("variante_id", varianteIds),
+  ]);
+
+  return {
+    vendas: new Set((itensVenda ?? []).map((i) => i.venda_id)).size,
+    compras: new Set((itensCompra ?? []).map((i) => i.compra_id)).size,
+    estoque: (estoque ?? []).reduce((acc, e) => acc + e.quantidade_atual, 0),
+  };
+}
+
+// Exclusão definitiva (diferente de inativar): remove o produto, variações e
+// estoque. Vendas/compras vinculadas perdem só a linha desse produto — o
+// valor já lançado no financeiro/compra não é recalculado nem alterado.
+export async function excluirProduto(produtoId: string) {
+  await requireRole(["admin", "gerente"]);
+  const supabase = await createClient();
+
+  const { data: imagensProduto } = await supabase
+    .from("produto_imagens")
+    .select("path_thumb, path_medium")
+    .eq("produto_id", produtoId);
+
+  const { data: variantes } = await supabase
+    .from("produto_variantes")
+    .select("id")
+    .eq("produto_id", produtoId);
+  const varianteIds = (variantes ?? []).map((v) => v.id as string);
+
+  const { data: imagensVariantes } =
+    varianteIds.length > 0
+      ? await supabase.from("variante_imagens").select("path_thumb, path_medium").in("variante_id", varianteIds)
+      : { data: [] as { path_thumb: string; path_medium: string }[] };
+
+  const { error } = await supabase.rpc("excluir_produto", { p_produto_id: produtoId });
+  if (error) throw new Error(error.message);
+
+  const paths = [...(imagensProduto ?? []), ...(imagensVariantes ?? [])].flatMap((img) => [
+    img.path_thumb,
+    img.path_medium,
+  ]);
+  if (paths.length > 0) {
+    const { error: storageError } = await supabase.storage.from("produto-imagens").remove(paths);
+    if (storageError) {
+      console.error("Falha ao remover imagens do produto excluído:", storageError.message);
+    }
+  }
 
   revalidatePath("/produtos");
 }

@@ -30,6 +30,7 @@ import { HistoricoTab } from "@/components/produtos/historico-tab";
 import { LotesTab } from "@/components/produtos/lotes-tab";
 import { ImagemManager } from "@/components/produtos/imagem-manager";
 import { updateProdutoPrincipal, toggleProdutoAtivo } from "@/server/actions/produtos/products";
+import { ExcluirProdutoDialog } from "@/components/produtos/excluir-produto-dialog";
 import { produtoSchema, type ProdutoFormValues } from "@/modules/produtos/schemas";
 import type {
   Categoria,
@@ -97,9 +98,16 @@ function DadosGeraisForm({
           <Badge variant={produto.ativo ? "secondary" : "outline"}>
             {produto.ativo ? "Ativo" : "Inativo"}
           </Badge>
-          <Button type="button" variant="ghost" size="sm" onClick={handleToggleAtivo}>
-            {produto.ativo ? "Desativar produto" : "Ativar produto"}
-          </Button>
+          <div className="flex items-center gap-1">
+            <Button type="button" variant="ghost" size="sm" onClick={handleToggleAtivo}>
+              {produto.ativo ? "Desativar produto" : "Ativar produto"}
+            </Button>
+            <ExcluirProdutoDialog
+              produtoId={produto.id}
+              produtoNome={produto.nome}
+              redirectParaListaAoExcluir
+            />
+          </div>
         </div>
 
         <FormField

@@ -5,12 +5,20 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Pencil, Eye, EyeOff, Trash2, Check, X } from "lucide-react";
+import { Plus, Pencil, Eye, EyeOff, Trash2, Check, X, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { IntegerInput } from "@/components/ui/integer-input";
+import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Form,
   FormControl,
@@ -29,6 +37,7 @@ import {
 import {
   createOperadoraCartao,
   toggleOperadoraCartaoAtiva,
+  toggleBaixaAutomaticaOperadora,
   updateOperadoraCartao,
   deleteOperadoraCartao,
   createOperadoraModalidade,
@@ -255,6 +264,45 @@ function ModalidadeRow({
   );
 }
 
+function ConfirmarBaixaAutomaticaDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+  confirmando,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+  confirmando: boolean;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <AlertTriangle className="size-4 text-destructive" />
+            Ativar baixa automática?
+          </DialogTitle>
+        </DialogHeader>
+        <p className="text-sm text-muted-foreground">
+          Com isso ligado, todo recebível pendente dessa operadora é dado como recebido sozinho
+          (todo dia, assim que a data prevista chegar), sem conferência manual contra o extrato.
+          Se a operadora atrasar o repasse real, o saldo no sistema fica maior que o saldo de
+          verdade na conta até alguém perceber. Só ative pra operadoras com repasse confiável.
+        </p>
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            Cancelar
+          </Button>
+          <Button type="button" disabled={confirmando} onClick={onConfirm}>
+            {confirmando ? "Ativando..." : "Ativar mesmo assim"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function OperadoraCard({ operadora, contas }: { operadora: OperadoraCartao; contas: ContaFinanceira[] }) {
   const router = useRouter();
   const [editando, setEditando] = useState<string | null>(null);
@@ -262,6 +310,8 @@ function OperadoraCard({ operadora, contas }: { operadora: OperadoraCartao; cont
   const [editandoNome, setEditandoNome] = useState(false);
   const [nome, setNome] = useState(operadora.nome);
   const [salvandoNome, setSalvandoNome] = useState(false);
+  const [confirmandoBaixaAutomatica, setConfirmandoBaixaAutomatica] = useState(false);
+  const [salvandoBaixaAutomatica, setSalvandoBaixaAutomatica] = useState(false);
 
   const debito = operadora.operadora_modalidades.find((m) => m.modalidade === "debito");
   const creditoVista = operadora.operadora_modalidades.find((m) => m.modalidade === "credito_vista");
@@ -275,6 +325,20 @@ function OperadoraCard({ operadora, contas }: { operadora: OperadoraCartao; cont
       router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível atualizar.");
+    }
+  }
+
+  async function handleToggleBaixaAutomatica(ligar: boolean) {
+    setSalvandoBaixaAutomatica(true);
+    try {
+      await toggleBaixaAutomaticaOperadora(operadora.id, ligar);
+      toast.success(ligar ? "Baixa automática ativada." : "Baixa automática desativada.");
+      router.refresh();
+      setConfirmandoBaixaAutomatica(false);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível atualizar.");
+    } finally {
+      setSalvandoBaixaAutomatica(false);
     }
   }
 
@@ -408,6 +472,33 @@ function OperadoraCard({ operadora, contas }: { operadora: OperadoraCartao; cont
           </Button>
         </div>
       </div>
+
+      <div className="mb-2 flex items-center justify-between rounded-lg border border-border px-3 py-2">
+        <div>
+          <p className="text-sm text-foreground">Baixa automática</p>
+          <p className="text-xs text-muted-foreground">
+            Dá baixa sozinho quando a data prevista de recebimento chegar.
+          </p>
+        </div>
+        <Switch
+          checked={operadora.baixa_automatica}
+          disabled={salvandoBaixaAutomatica}
+          onCheckedChange={(checked) => {
+            if (checked) {
+              setConfirmandoBaixaAutomatica(true);
+            } else {
+              handleToggleBaixaAutomatica(false);
+            }
+          }}
+        />
+      </div>
+
+      <ConfirmarBaixaAutomaticaDialog
+        open={confirmandoBaixaAutomatica}
+        onOpenChange={setConfirmandoBaixaAutomatica}
+        onConfirm={() => handleToggleBaixaAutomatica(true)}
+        confirmando={salvandoBaixaAutomatica}
+      />
 
       <div className="space-y-2">
         <div>

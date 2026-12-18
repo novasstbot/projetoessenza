@@ -52,6 +52,26 @@ export async function toggleOperadoraCartaoAtiva(id: string, ativo: boolean) {
   revalidatePath("/configuracoes");
 }
 
+export async function toggleBaixaAutomaticaOperadora(id: string, baixaAutomatica: boolean) {
+  const profile = await requireRole(["admin"]);
+
+  const supabase = await createClient();
+  const { error } = await supabase
+    .from("operadoras_cartao")
+    .update({ baixa_automatica: baixaAutomatica })
+    .eq("id", id);
+  if (error) throw new Error(error.message);
+
+  await supabase.from("audit_logs").insert({
+    user_id: profile.id,
+    action: baixaAutomatica ? "ativar_baixa_automatica" : "desativar_baixa_automatica",
+    entity: "operadoras_cartao",
+    entity_id: id,
+  });
+
+  revalidatePath("/configuracoes");
+}
+
 export async function updateOperadoraCartao(id: string, nome: string) {
   const profile = await requireRole(["admin"]);
   const parsed = operadoraCartaoSchema.parse({ nome });

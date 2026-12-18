@@ -67,12 +67,18 @@ export function ImportarProdutosDialog() {
             coluna <span className="font-medium text-foreground">id_interno</span> — não edite
             essa coluna. As colunas{" "}
             <span className="font-medium text-foreground">
-              codigo_interno, produto, variacao, custo, preco_venda (Pix/Dinheiro) e
-              preco_parcela_1 (1x Crédito) a preco_parcela_10
+              codigo_interno, produto, variacao, custo, preco_venda (Pix/Dinheiro),
+              preco_parcela_1 (1x Crédito) a preco_parcela_10, estoque e estoque_minimo
             </span>{" "}
-            são atualizadas com o que estiver na planilha (parcela em branco fica como está, não
+            são atualizadas com o que estiver na planilha (campo em branco fica como está, não
             apaga o valor já salvo). Categoria, marca e código de barras do arquivo são só
             referência e não são alterados.
+          </p>
+          <p className="text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">estoque</span> não substitui o
+            histórico — a diferença pro saldo atual vira uma entrada ou saída normal (igual um
+            ajuste manual), então o valor da planilha precisa estar atualizado na hora de
+            importar, senão ele some/aparece de novo no próximo ajuste.
           </p>
 
           <label className="flex cursor-pointer items-center justify-center rounded-lg border border-dashed border-border p-6 text-sm text-muted-foreground hover:bg-muted/50">

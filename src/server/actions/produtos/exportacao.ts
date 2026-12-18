@@ -31,20 +31,27 @@ const CABECALHO_CSV_PRODUTOS = [
   "preco_venda",
   ...PARCELAS.map((p) => `preco_parcela_${p}`),
   "codigo_barras",
+  "estoque",
+  "estoque_minimo",
 ].join(";");
 
 export async function exportarProdutosCsv(): Promise<string> {
   await requireRole(["admin", "gerente"]);
   const supabase = await createClient();
 
-  const { data, error } = await supabase
-    .from("produto_variantes")
-    .select(
-      "id, codigo_interno, nome, custo, preco_venda, precos_parcelados, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
-    )
-    .order("codigo_interno");
+  const [{ data, error }, { data: estoque }] = await Promise.all([
+    supabase
+      .from("produto_variantes")
+      .select(
+        "id, codigo_interno, nome, custo, preco_venda, estoque_minimo, precos_parcelados, produtos(nome, categorias(nome), marcas(nome)), produto_codigos_barra(codigo, principal)",
+      )
+      .order("codigo_interno"),
+    supabase.from("estoque_atual").select("variante_id, quantidade_atual"),
+  ]);
 
   if (error) throw new Error(error.message);
+
+  const estoquePorVariante = new Map((estoque ?? []).map((e) => [e.variante_id, e.quantidade_atual]));
 
   const linhas = [CABECALHO_CSV_PRODUTOS];
 
@@ -73,6 +80,8 @@ export async function exportarProdutosCsv(): Promise<string> {
           precosParcelados[String(p)] != null ? String(precosParcelados[String(p)]) : "",
         ),
         csvEscape(principal?.codigo ?? ""),
+        String(estoquePorVariante.get(variante.id) ?? 0),
+        String(variante.estoque_minimo ?? 0),
       ].join(";"),
     );
   }
@@ -155,6 +164,8 @@ export async function importarProdutosCsv(
   const idxCusto = cabecalho.indexOf("custo");
   const idxPreco = cabecalho.indexOf("preco_venda");
   const idxParcelas = PARCELAS.map((p) => cabecalho.indexOf(`preco_parcela_${p}`));
+  const idxEstoque = cabecalho.indexOf("estoque");
+  const idxEstoqueMinimo = cabecalho.indexOf("estoque_minimo");
   if (idxId === -1 || idxCodigo === -1 || idxProduto === -1 || idxVariacao === -1) {
     throw new Error(
       "Cabeçalho inválido — esperado ao menos as colunas id_interno, codigo_interno, produto e variacao.",
@@ -162,10 +173,14 @@ export async function importarProdutosCsv(
   }
 
   const supabase = await createClient();
-  const { data: variantes, error } = await supabase.from("produto_variantes").select("id, produto_id");
+  const [{ data: variantes, error }, { data: estoqueAtual }] = await Promise.all([
+    supabase.from("produto_variantes").select("id, produto_id"),
+    supabase.from("estoque_atual").select("variante_id, quantidade_atual"),
+  ]);
   if (error) throw new Error(error.message);
 
   const produtoIdPorVariante = new Map((variantes ?? []).map((v) => [v.id, v.produto_id]));
+  const estoquePorVariante = new Map((estoqueAtual ?? []).map((e) => [e.variante_id, e.quantidade_atual]));
 
   const resultado: ResultadoImportacaoProdutos = { atualizados: 0, naoEncontrados: [], erros: [] };
 
@@ -250,6 +265,44 @@ export async function importarProdutosCsv(
           p_valor: valorParcela,
         });
         if (parcelaError) throw new Error(parcelaError.message);
+      }
+
+      const estoqueMinimoTexto = idxEstoqueMinimo !== -1 ? (campos[idxEstoqueMinimo] ?? "").trim() : "";
+      if (estoqueMinimoTexto) {
+        const estoqueMinimo = Number(estoqueMinimoTexto.replace(",", "."));
+        if (!Number.isInteger(estoqueMinimo) || estoqueMinimo < 0) {
+          throw new Error("Estoque mínimo inválido.");
+        }
+
+        const { error: estoqueMinimoError } = await supabase
+          .from("produto_variantes")
+          .update({ estoque_minimo: estoqueMinimo })
+          .eq("id", id);
+        if (estoqueMinimoError) throw new Error(estoqueMinimoError.message);
+      }
+
+      // Estoque não é uma coluna — é derivado do ledger de movimentações
+      // (FIFO por lote). Importar um valor-alvo vira a mesma operação da
+      // tela de ajuste manual: a diferença pro saldo atual vira uma
+      // entrada/saída, preservando o histórico em vez de sobrescrever nada.
+      const estoqueTexto = idxEstoque !== -1 ? (campos[idxEstoque] ?? "").trim() : "";
+      if (estoqueTexto) {
+        const estoqueAlvo = Number(estoqueTexto.replace(",", "."));
+        if (!Number.isInteger(estoqueAlvo) || estoqueAlvo < 0) {
+          throw new Error("Estoque inválido.");
+        }
+
+        const diferenca = estoqueAlvo - (estoquePorVariante.get(id) ?? 0);
+        if (diferenca !== 0) {
+          const { error: ajusteError } = await supabase.rpc("ajustar_estoque", {
+            p_variante_id: id,
+            p_tipo: diferenca > 0 ? "entrada" : "saida",
+            p_quantidade: Math.abs(diferenca),
+            p_motivo: "Ajuste via importação de planilha",
+            p_origem: "ajuste_inventario",
+          });
+          if (ajusteError) throw new Error(ajusteError.message);
+        }
       }
 
       resultado.atualizados++;

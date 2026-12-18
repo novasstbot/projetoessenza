@@ -1,11 +1,13 @@
 import { PageHeader } from "@/components/layout/page-header";
 import { OpenCaixaCard } from "@/components/pdv/open-caixa-card";
 import { PdvScreen } from "@/components/pdv/pdv-screen";
+import { FechamentoObrigatorio } from "@/components/pdv/fechamento-obrigatorio";
 import { CaixasFechadosHoje, type CaixaFechadoHoje } from "@/components/pdv/caixas-fechados-hoje";
 import { createClient } from "@/lib/supabase/server";
 import { resolverThumb } from "@/lib/produtos/imagem";
 import { unwrapRelacao } from "@/lib/supabase/relations";
 import { buildTotaisPorCaixa } from "@/lib/caixa/totais";
+import { caixaEhDeDiaAnterior } from "@/lib/caixa/data-local";
 import { requireRole } from "@/server/auth/session";
 import type { ProdutoPdv } from "@/modules/pdv/types";
 import type { ContaFinanceira, OperadoraCartao } from "@/modules/financeiro/types";
@@ -66,6 +68,29 @@ export default async function PdvPage() {
         <PageHeader title="PDV / Vendas" description="Frente de caixa da Essenza." />
         <OpenCaixaCard />
         <CaixasFechadosHoje caixas={caixasFechadosHoje} canManage={canManage} />
+      </div>
+    );
+  }
+
+  if (caixaEhDeDiaAnterior(caixa.aberto_em)) {
+    const { data: movimentosCaixaAtrasado } = await supabase
+      .from("movimentacoes_caixa")
+      .select("caixa_id, tipo, valor")
+      .eq("caixa_id", caixa.id);
+    const totaisAtrasado = buildTotaisPorCaixa(movimentosCaixaAtrasado ?? []).get(caixa.id) ?? {
+      entradas: 0,
+      saidas: 0,
+    };
+    return (
+      <div className="space-y-6">
+        <PageHeader title="PDV / Vendas" description="Frente de caixa da Essenza." />
+        <FechamentoObrigatorio
+          caixaId={caixa.id}
+          abertoEm={caixa.aberto_em}
+          esperado={caixa.valor_abertura + totaisAtrasado.entradas - totaisAtrasado.saidas}
+          valorAbertura={caixa.valor_abertura}
+          saldoCofreNaAbertura={caixa.saldo_cofre_na_abertura}
+        />
       </div>
     );
   }

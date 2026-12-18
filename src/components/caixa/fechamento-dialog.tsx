@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { LockKeyhole } from "lucide-react";
@@ -17,13 +17,11 @@ import { Input } from "@/components/ui/input";
 import { CurrencyInput } from "@/components/ui/currency-input";
 import { fecharCaixa } from "@/server/actions/pdv/caixa";
 
-const DENOMINACOES = [200, 100, 50, 20, 10, 5, 2, 1, 0.5, 0.25, 0.1, 0.05];
-
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 }
 
-function FechamentoForm({
+export function FechamentoForm({
   caixaId,
   esperado,
   valorAbertura,
@@ -37,17 +35,10 @@ function FechamentoForm({
   onSuccess: () => void;
 }) {
   const router = useRouter();
-  const [usarContagem, setUsarContagem] = useState(true);
-  const [contagem, setContagem] = useState<Record<string, number>>({});
-  const [valorManual, setValorManual] = useState(0);
+  const [valorInformado, setValorInformado] = useState(0);
   const [observacao, setObservacao] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const totalContagem = useMemo(
-    () => DENOMINACOES.reduce((sum, d) => sum + d * (contagem[String(d)] ?? 0), 0),
-    [contagem],
-  );
-  const valorInformado = usarContagem ? totalContagem : valorManual;
   const diferenca = Math.round((valorInformado - esperado) * 100) / 100;
   const precisaJustificativa = diferenca !== 0;
 
@@ -60,7 +51,6 @@ function FechamentoForm({
     try {
       await fecharCaixa(caixaId, {
         valorInformado,
-        contagem: usarContagem ? contagem : undefined,
         observacao,
       });
       toast.success("Caixa fechado.");
@@ -83,49 +73,10 @@ function FechamentoForm({
         </div>
       )}
 
-      <div className="flex gap-1">
-        <Button
-          type="button"
-          size="xs"
-          variant={usarContagem ? "default" : "outline"}
-          onClick={() => setUsarContagem(true)}
-        >
-          Contar cédulas e moedas
-        </Button>
-        <Button
-          type="button"
-          size="xs"
-          variant={!usarContagem ? "default" : "outline"}
-          onClick={() => setUsarContagem(false)}
-        >
-          Informar valor direto
-        </Button>
+      <div className="space-y-1.5">
+        <Label>Valor contado (R$)</Label>
+        <CurrencyInput value={valorInformado} onChange={setValorInformado} />
       </div>
-
-      {usarContagem ? (
-        <div className="grid grid-cols-3 gap-2">
-          {DENOMINACOES.map((d) => (
-            <div key={d} className="space-y-1">
-              <Label className="text-xs">{formatCurrency(d)}</Label>
-              <Input
-                type="number"
-                min="0"
-                step="1"
-                value={contagem[String(d)] ?? ""}
-                onFocus={(e) => e.target.select()}
-                onChange={(e) =>
-                  setContagem((prev) => ({ ...prev, [String(d)]: e.target.valueAsNumber || 0 }))
-                }
-              />
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-1.5">
-          <Label>Valor contado (R$)</Label>
-          <CurrencyInput value={valorManual} onChange={setValorManual} />
-        </div>
-      )}
 
       <div className="space-y-1 border-t border-border pt-3 text-sm">
         <div className="flex justify-between text-muted-foreground">

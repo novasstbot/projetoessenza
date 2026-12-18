@@ -2,7 +2,8 @@ import Link from "next/link";
 import { Lock, Unlock } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "cn";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { AjusteDialog } from "@/components/caixa/ajuste-dialog";
 import { DetalhesCaixaDialog } from "@/components/caixa/detalhes-caixa-dialog";
@@ -115,11 +116,9 @@ export default async function CaixaPage() {
                 <DetalhesCaixaDialog caixaId={aberto.id} canManage />
               </div>
 
-              <Button
-                size="sm"
-                variant="outline"
-                render={<Link href="/pdv">Ir para o PDV</Link>}
-              />
+              <Link href="/pdv" className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
+                Ir para o PDV
+              </Link>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-3 py-6 text-center">
@@ -127,7 +126,9 @@ export default async function CaixaPage() {
                 Nenhum caixa aberto no momento. Abra um caixa na tela de PDV para começar a
                 vender.
               </p>
-              <Button size="sm" render={<Link href="/pdv">Ir para o PDV</Link>} />
+              <Link href="/pdv" className={cn(buttonVariants({ size: "sm" }))}>
+                Ir para o PDV
+              </Link>
             </div>
           )}
         </CardContent>

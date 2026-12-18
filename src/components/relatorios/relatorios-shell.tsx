@@ -1,17 +1,32 @@
 "use client";
 
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { Construction } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { RelatorioVendasCaixa } from "@/components/relatorios/relatorio-vendas-caixa";
 import { RelatorioProdutosEstoque } from "@/components/relatorios/relatorio-produtos-estoque";
-import { RelatorioComercial } from "@/components/relatorios/relatorio-comercial";
+import { RelatorioComercial, type Relatorio } from "@/components/relatorios/relatorio-comercial";
 import type { CaixaPeriodo, MovimentoCaixaPeriodo } from "@/modules/financeiro/types";
 import type { MovimentacaoEstoquePeriodo, ProdutoEstoqueDetalhado } from "@/modules/estoque/types";
 import type { VendaCaixa } from "@/modules/pdv/types";
 
 type Categoria = "financeiro" | "produtos-estoque" | "comercial" | "compras-fornecedores";
+
+const CATEGORIAS_VALIDAS: Categoria[] = [
+  "financeiro",
+  "produtos-estoque",
+  "comercial",
+  "compras-fornecedores",
+];
+const RELATORIOS_VALIDOS: Relatorio[] = [
+  "vendidos",
+  "clientes",
+  "cliente-por-produto",
+  "produto-por-cliente",
+  "margem",
+];
 
 function CategoriaEmConstrucao() {
   return (
@@ -42,7 +57,26 @@ export function RelatoriosShell({
   custoOperacionalPercentual: number;
   provisaoTributariaPercentual: number;
 }) {
-  const [categoria, setCategoria] = useState<Categoria>("financeiro");
+  const searchParams = useSearchParams();
+  const categoriaParam = searchParams.get("categoria");
+  const relatorioParam = searchParams.get("relatorio");
+  const periodoParam = searchParams.get("periodo");
+  const visualizacaoParam = searchParams.get("visualizacao");
+
+  const [categoria, setCategoria] = useState<Categoria>(
+    CATEGORIAS_VALIDAS.includes(categoriaParam as Categoria)
+      ? (categoriaParam as Categoria)
+      : "financeiro",
+  );
+  const relatorioInicial = RELATORIOS_VALIDOS.includes(relatorioParam as Relatorio)
+    ? (relatorioParam as Relatorio)
+    : undefined;
+  const periodoInicial =
+    periodoParam === "hoje" || periodoParam === "semana" || periodoParam === "mes"
+      ? periodoParam
+      : undefined;
+  const visualizacaoInicial =
+    visualizacaoParam === "lista" || visualizacaoParam === "cards" ? visualizacaoParam : undefined;
 
   const categorias: { id: Categoria; label: string }[] = [
     { id: "financeiro", label: "Financeiro" },
@@ -81,6 +115,9 @@ export function RelatoriosShell({
           produtos={produtosEstoque}
           custoOperacionalPercentual={custoOperacionalPercentual}
           provisaoTributariaPercentual={provisaoTributariaPercentual}
+          relatorioInicial={relatorioInicial}
+          periodoInicial={periodoInicial}
+          visualizacaoInicial={visualizacaoInicial}
         />
       )}
       {categoria === "compras-fornecedores" && <CategoriaEmConstrucao />}

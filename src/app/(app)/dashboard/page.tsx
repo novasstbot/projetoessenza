@@ -206,25 +206,27 @@ export default async function DashboardPage() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Produtos mais vendidos (mês)</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {topProdutos.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma venda registrada no mês.</p>
-            ) : (
-              topProdutos.map((produto) => (
-                <div key={produto.nome} className="flex items-center justify-between text-sm">
-                  <span className="text-foreground">{produto.nome}</span>
-                  <span className="font-medium text-muted-foreground">
-                    {produto.quantidade} un.
-                  </span>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
+        <Link href="/relatorios?categoria=comercial&relatorio=vendidos&periodo=mes&visualizacao=cards">
+          <Card className="h-full transition-colors hover:border-gold/60">
+            <CardHeader>
+              <CardTitle className="text-base">Produtos mais vendidos (mês)</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {topProdutos.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Nenhuma venda registrada no mês.</p>
+              ) : (
+                topProdutos.map((produto) => (
+                  <div key={produto.nome} className="flex items-center justify-between text-sm">
+                    <span className="text-foreground">{produto.nome}</span>
+                    <span className="font-medium text-muted-foreground">
+                      {produto.quantidade} un.
+                    </span>
+                  </div>
+                ))
+              )}
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-4">

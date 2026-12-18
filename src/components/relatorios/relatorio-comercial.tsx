@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/select";
 import type { ProdutoEstoqueDetalhado } from "@/modules/estoque/types";
 import type { VendaCaixa } from "@/modules/pdv/types";
+import { computeRange } from "@/lib/date-range";
 
 function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
@@ -27,7 +28,7 @@ function dentroDoRange(dataIso: string, range: DateRange) {
   return data >= range.from && data <= range.to;
 }
 
-type Relatorio = "vendidos" | "clientes" | "cliente-por-produto" | "produto-por-cliente" | "margem";
+export type Relatorio = "vendidos" | "clientes" | "cliente-por-produto" | "produto-por-cliente" | "margem";
 
 type Ranking = { chave: string; label: string; quantidade: number; valor: number };
 
@@ -140,13 +141,19 @@ export function RelatorioComercial({
   produtos,
   custoOperacionalPercentual,
   provisaoTributariaPercentual,
+  relatorioInicial,
+  periodoInicial,
+  visualizacaoInicial,
 }: {
   vendas: VendaCaixa[];
   produtos: ProdutoEstoqueDetalhado[];
   custoOperacionalPercentual: number;
   provisaoTributariaPercentual: number;
+  relatorioInicial?: Relatorio;
+  periodoInicial?: "hoje" | "semana" | "mes";
+  visualizacaoInicial?: "lista" | "cards";
 }) {
-  const [relatorio, setRelatorio] = useState<Relatorio>("vendidos");
+  const [relatorio, setRelatorio] = useState<Relatorio>(relatorioInicial ?? "vendidos");
   const imagemPorNome = useMemo(
     () => new Map(produtos.map((p) => [p.nome, p.imagem_thumb ?? null])),
     [produtos],
@@ -154,9 +161,13 @@ export function RelatorioComercial({
   const vendasConcluidas = useMemo(() => vendas.filter((v) => v.status === "concluida"), [vendas]);
 
   // --- Mais e menos vendidos (produto) ---
-  const [rangeVendidos, setRangeVendidos] = useState<DateRange>(null);
+  const [rangeVendidos, setRangeVendidos] = useState<DateRange>(
+    periodoInicial ? computeRange(periodoInicial) : null,
+  );
   const [ordemVendidos, setOrdemVendidos] = useState<"desc" | "asc">("desc");
-  const [visualizacaoVendidos, setVisualizacaoVendidos] = useState<"lista" | "cards">("lista");
+  const [visualizacaoVendidos, setVisualizacaoVendidos] = useState<"lista" | "cards">(
+    visualizacaoInicial ?? "lista",
+  );
   // Margem calculada com o custo gravado em cada venda (itens_venda.custo_unitario,
   // o custo real do lote FIFO consumido naquele momento) — não com o custo/preço
   // atual do catálogo, que só reflete o lote vigente hoje e distorceria vendas
@@ -348,7 +359,7 @@ export function RelatorioComercial({
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
-              <DateRangeFilter onChange={setRangeVendidos} />
+              <DateRangeFilter onChange={setRangeVendidos} defaultPreset={periodoInicial} />
               <Button
                 type="button"
                 variant="outline"

@@ -22,14 +22,18 @@ export async function getLancamentosFinanceiros(
 
   let contasPagarQuery = supabase
     .from("contas_pagar")
-    .select("id, descricao, valor, vencimento, status, compra_id, fornecedores(nome)");
+    .select(
+      "id, descricao, categoria, valor, vencimento, status, compra_id, fornecedor_id, conta_financeira_id, compras(status), fornecedores(nome)",
+    );
   let contasReceberQuery = supabase
     .from("contas_receber")
-    .select("id, descricao, valor, vencimento, status, customers(full_name)");
+    .select(
+      "id, descricao, valor, vencimento, status, cliente_id, conta_financeira_id, customers(full_name)",
+    );
   let recebiveisQuery = supabase
     .from("recebiveis_cartao")
     .select(
-      "id, valor_liquido, data_prevista_recebimento, situacao, antecipado, operadoras_cartao(nome, tipo)",
+      "id, valor_liquido, valor_recebido, taxa_antecipacao_percentual, data_prevista_recebimento, situacao, antecipado, parcelas, numero_parcela, operadoras_cartao(nome, tipo)",
     );
   let caixasQuery = supabase
     .from("caixas")
@@ -56,6 +60,7 @@ export async function getLancamentosFinanceiros(
 
   for (const c of contasPagar ?? []) {
     const fornecedor = unwrapRelacao(c.fornecedores);
+    const compra = unwrapRelacao(c.compras);
     lancamentos.push({
       id: `pagar-${c.id}`,
       tipo: "pagar",
@@ -64,6 +69,17 @@ export async function getLancamentosFinanceiros(
       data: c.vencimento,
       valor: c.valor,
       statusLabel: statusContaLabel(c.status, c.vencimento, hoje),
+      entidadeId: c.id,
+      statusRaw: c.status,
+      descricaoRaw: c.descricao,
+      categoria: c.categoria,
+      fornecedorId: c.fornecedor_id,
+      clienteId: null,
+      compraId: c.compra_id,
+      compraStatus: compra?.status ?? null,
+      valorRecebido: null,
+      taxaAntecipacaoPercentual: null,
+      contaFinanceiraId: c.conta_financeira_id,
     });
   }
 
@@ -77,20 +93,43 @@ export async function getLancamentosFinanceiros(
       data: c.vencimento,
       valor: c.valor,
       statusLabel: statusContaLabel(c.status, c.vencimento, hoje),
+      entidadeId: c.id,
+      statusRaw: c.status,
+      descricaoRaw: c.descricao,
+      categoria: null,
+      fornecedorId: null,
+      clienteId: c.cliente_id,
+      compraId: null,
+      compraStatus: null,
+      valorRecebido: null,
+      taxaAntecipacaoPercentual: null,
+      contaFinanceiraId: c.conta_financeira_id,
     });
   }
 
   for (const r of recebiveis ?? []) {
     const operadora = unwrapRelacao(r.operadoras_cartao);
     const situacao = r.situacao as RecebivelCartaoSituacao;
+    const parcelaInfo = r.parcelas > 1 ? ` (${r.numero_parcela}/${r.parcelas})` : "";
     lancamentos.push({
       id: `recebivel-${r.id}`,
       tipo: "receber",
       origem: operadora?.tipo === "boleto" ? "boleto" : "cartao",
-      descricao: `Venda — ${operadora?.nome ?? "—"}`,
+      descricao: `Venda — ${operadora?.nome ?? "—"}${parcelaInfo}`,
       data: r.data_prevista_recebimento,
       valor: r.valor_liquido,
       statusLabel: recebivelSituacaoLabels[situacao] + (r.antecipado ? " (antecipado)" : ""),
+      entidadeId: r.id,
+      statusRaw: situacao,
+      descricaoRaw: "",
+      categoria: null,
+      fornecedorId: null,
+      clienteId: null,
+      compraId: null,
+      compraStatus: null,
+      valorRecebido: r.valor_recebido,
+      taxaAntecipacaoPercentual: r.taxa_antecipacao_percentual,
+      contaFinanceiraId: null,
     });
   }
 
@@ -103,6 +142,17 @@ export async function getLancamentosFinanceiros(
       data: c.fechado_em ?? "",
       valor: c.valor_fechamento_informado ?? c.valor_abertura,
       statusLabel: "Fechado",
+      entidadeId: c.id,
+      statusRaw: "fechado",
+      descricaoRaw: "",
+      categoria: null,
+      fornecedorId: null,
+      clienteId: null,
+      compraId: null,
+      compraStatus: null,
+      valorRecebido: null,
+      taxaAntecipacaoPercentual: null,
+      contaFinanceiraId: null,
     });
   }
 

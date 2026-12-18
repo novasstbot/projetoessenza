@@ -41,6 +41,7 @@ export const contaPagarSchema = z.object({
   valor: z.number().positive("Informe um valor maior que zero"),
   vencimento: z.string().min(1, "Informe o vencimento"),
   fornecedorId: z.string().uuid().optional().or(z.literal("")),
+  contaFinanceiraId: z.string().uuid().optional().or(z.literal("")),
 });
 export type ContaPagarFormValues = z.infer<typeof contaPagarSchema>;
 
@@ -49,6 +50,7 @@ export const contaReceberSchema = z.object({
   valor: z.number().positive("Informe um valor maior que zero"),
   vencimento: z.string().min(1, "Informe o vencimento"),
   clienteId: z.string().uuid().optional().or(z.literal("")),
+  contaFinanceiraId: z.string().uuid().optional().or(z.literal("")),
 });
 export type ContaReceberFormValues = z.infer<typeof contaReceberSchema>;
 
@@ -119,3 +121,10 @@ export const baixarRecebivelSchema = z.object({
   contaFinanceiraId: z.string().uuid().optional().or(z.literal("")),
 });
 export type BaixarRecebivelFormValues = z.infer<typeof baixarRecebivelSchema>;
+
+export const atualizarRecebivelSchema = z.object({
+  dataPrevistaRecebimento: z.string().min(1, "Informe a data"),
+  valorLiquido: z.number().min(0, "Valor não pode ser negativo"),
+  motivo: z.string().min(3, "Descreva o motivo da edição"),
+});
+export type AtualizarRecebivelFormValues = z.infer<typeof atualizarRecebivelSchema>;

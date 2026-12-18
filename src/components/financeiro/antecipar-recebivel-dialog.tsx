@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AlertTriangle, Zap } from "lucide-react";
+import { Zap } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -14,19 +14,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import {
-  marcarRecebivelDivergente,
-  anteciparRecebivel,
-} from "@/server/actions/financeiro/recebiveis";
+import { anteciparRecebivel } from "@/server/actions/financeiro/recebiveis";
 
-export function RecebivelMotivoDialog({
+export function AnteciparRecebivelDialog({
   recebivelId,
-  acao,
   valorAntecipado,
 }: {
   recebivelId: string;
-  acao: "divergente" | "antecipar";
-  valorAntecipado?: number;
+  valorAntecipado: number;
 }) {
   const [open, setOpen] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -40,13 +35,8 @@ export function RecebivelMotivoDialog({
     }
     setSubmitting(true);
     try {
-      if (acao === "divergente") {
-        await marcarRecebivelDivergente(recebivelId, { motivo: motivo.trim() });
-        toast.success("Recebível marcado como divergente.");
-      } else {
-        await anteciparRecebivel(recebivelId, { motivo: motivo.trim() });
-        toast.success("Recebível antecipado.");
-      }
+      await anteciparRecebivel(recebivelId, { motivo: motivo.trim() });
+      toast.success("Recebível antecipado.");
       setOpen(false);
       setMotivo("");
       router.refresh();
@@ -62,45 +52,30 @@ export function RecebivelMotivoDialog({
       <DialogTrigger
         render={
           <Button variant="ghost" size="sm" className="gap-1.5">
-            {acao === "divergente" ? (
-              <>
-                <AlertTriangle className="size-3.5" />
-                Divergência
-              </>
-            ) : (
-              <>
-                <Zap className="size-3.5" />
-                Antecipar
-              </>
-            )}
+            <Zap className="size-3.5" />
+            Antecipar
           </Button>
         }
       />
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
-          <DialogTitle>
-            {acao === "divergente" ? "Marcar como divergente" : "Antecipar recebível"}
-          </DialogTitle>
+          <DialogTitle>Antecipar recebível</DialogTitle>
         </DialogHeader>
         <div className="space-y-4">
-          {acao === "antecipar" && valorAntecipado != null && (
-            <p className="text-sm text-muted-foreground">
-              Valor que cai na conta hoje (já descontada a taxa de antecipação):{" "}
-              <span className="font-medium text-foreground">
-                {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
-                  valorAntecipado,
-                )}
-              </span>
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            Valor que cai na conta hoje (já descontada a taxa de antecipação):{" "}
+            <span className="font-medium text-foreground">
+              {new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
+                valorAntecipado,
+              )}
+            </span>
+          </p>
           <div className="space-y-1.5">
             <Label>Motivo</Label>
             <Input
               value={motivo}
               onChange={(e) => setMotivo(e.target.value)}
-              placeholder={
-                acao === "divergente" ? "Explique a divergência" : "Ex.: antecipação solicitada"
-              }
+              placeholder="Ex.: antecipação solicitada"
             />
           </div>
           <Button onClick={handleConfirm} disabled={submitting} className="w-full">

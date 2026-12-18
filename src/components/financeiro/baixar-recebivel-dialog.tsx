@@ -57,9 +57,8 @@ export function BaixarRecebivelDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="outline" size="sm" className="gap-1.5">
+          <Button variant="ghost" size="icon-sm" aria-label="Dar baixa" title="Dar baixa">
             <CheckCircle2 className="size-3.5" />
-            Dar baixa
           </Button>
         }
       />

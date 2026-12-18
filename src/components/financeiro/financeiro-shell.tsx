@@ -121,7 +121,12 @@ export function FinanceiroShell({
           <RecebiveisSection recebiveis={recebiveis} contasFinanceiras={contasFinanceiras} />
         </div>
       ) : (
-        <LancamentosCompletoSection lancamentosIniciais={lancamentosIniciais} />
+        <LancamentosCompletoSection
+          lancamentosIniciais={lancamentosIniciais}
+          fornecedores={fornecedores}
+          clientes={clientes}
+          contasFinanceiras={contasFinanceiras}
+        />
       )}
     </div>
   );

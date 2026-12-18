@@ -63,9 +63,13 @@ export function BaixarContaDialog({
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="outline" size="sm" className="gap-1.5">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={tipo === "pagar" ? "Pagar" : "Receber"}
+            title={tipo === "pagar" ? "Pagar" : "Receber"}
+          >
             <CheckCircle2 className="size-3.5" />
-            {tipo === "pagar" ? "Pagar" : "Receber"}
           </Button>
         }
       />

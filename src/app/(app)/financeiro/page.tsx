@@ -53,12 +53,14 @@ export default async function FinanceiroPage() {
     supabase
       .from("contas_pagar")
       .select(
-        "id, descricao, categoria, valor, vencimento, status, pago_em, compra_id, compras(status), fornecedores(nome)",
+        "id, descricao, categoria, valor, vencimento, status, pago_em, compra_id, conta_financeira_id, compras(status), fornecedores(nome)",
       )
       .order("vencimento"),
     supabase
       .from("contas_receber")
-      .select("id, descricao, valor, vencimento, status, recebido_em, customers(full_name)")
+      .select(
+        "id, descricao, valor, vencimento, status, recebido_em, conta_financeira_id, customers(full_name)",
+      )
       .order("vencimento"),
     supabase
       .from("contas_financeiras")
@@ -74,7 +76,7 @@ export default async function FinanceiroPage() {
     supabase
       .from("recebiveis_cartao")
       .select(
-        "id, valor_bruto, taxa_percentual, valor_liquido, taxa_antecipacao_percentual, parcelas, data_venda, data_prevista_recebimento, data_recebimento, valor_recebido, antecipado, situacao, observacao, operadoras_cartao(nome, tipo), contas_financeiras(nome)",
+        "id, valor_bruto, taxa_percentual, valor_liquido, taxa_antecipacao_percentual, parcelas, numero_parcela, data_venda, data_prevista_recebimento, data_recebimento, valor_recebido, antecipado, situacao, observacao, operadoras_cartao(nome, tipo), contas_financeiras(nome)",
       )
       .order("data_venda", { ascending: false })
       .limit(200),

@@ -75,6 +75,93 @@ export async function criarContaReceber(values: ContaReceberFormValues) {
   revalidatePath("/dashboard");
 }
 
+export async function atualizarContaPagar(contaId: string, values: ContaPagarFormValues) {
+  const profile = await requireRole(["admin", "gerente"]);
+  const parsed = contaPagarSchema.parse(values);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("atualizar_conta_pagar", {
+    p_id: contaId,
+    p_descricao: parsed.descricao,
+    p_categoria: parsed.categoria,
+    p_valor: parsed.valor,
+    p_vencimento: parsed.vencimento,
+    p_fornecedor_id: parsed.fornecedorId || null,
+    p_conta_financeira_id: parsed.contaFinanceiraId || null,
+  });
+
+  if (error) throw new Error(error.message);
+
+  await supabase.from("audit_logs").insert({
+    user_id: profile.id,
+    action: "update",
+    entity: "contas_pagar",
+    entity_id: contaId,
+  });
+
+  revalidatePath("/financeiro");
+  revalidatePath("/dashboard");
+}
+
+export async function cancelarContaPagar(contaId: string, values: EstornoFormValues) {
+  await requireRole(["admin", "gerente"]);
+  const parsed = estornoSchema.parse(values);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancelar_conta_pagar", {
+    p_id: contaId,
+    p_motivo: parsed.motivo,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/financeiro");
+  revalidatePath("/dashboard");
+}
+
+export async function atualizarContaReceber(contaId: string, values: ContaReceberFormValues) {
+  const profile = await requireRole(["admin", "gerente"]);
+  const parsed = contaReceberSchema.parse(values);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("atualizar_conta_receber", {
+    p_id: contaId,
+    p_descricao: parsed.descricao,
+    p_valor: parsed.valor,
+    p_vencimento: parsed.vencimento,
+    p_cliente_id: parsed.clienteId || null,
+    p_conta_financeira_id: parsed.contaFinanceiraId || null,
+  });
+
+  if (error) throw new Error(error.message);
+
+  await supabase.from("audit_logs").insert({
+    user_id: profile.id,
+    action: "update",
+    entity: "contas_receber",
+    entity_id: contaId,
+  });
+
+  revalidatePath("/financeiro");
+  revalidatePath("/dashboard");
+}
+
+export async function cancelarContaReceber(contaId: string, values: EstornoFormValues) {
+  await requireRole(["admin", "gerente"]);
+  const parsed = estornoSchema.parse(values);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("cancelar_conta_receber", {
+    p_id: contaId,
+    p_motivo: parsed.motivo,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/financeiro");
+  revalidatePath("/dashboard");
+}
+
 export async function baixarContaPagar(contaId: string, values: BaixarContaFormValues) {
   await requireRole(["admin", "gerente"]);
   const parsed = baixarContaSchema.parse(values);
@@ -149,12 +236,38 @@ export async function getExtratoConta(contaId: string) {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("movimentacoes_financeiras")
-    .select("id, tipo, categoria, valor, descricao, created_at")
+    .select(
+      "id, tipo, categoria, valor, descricao, created_at, venda_id, movimentacao_caixa_id, conta_pagar_id, conta_receber_id, recebivel_cartao_id, transferencia_grupo_id, estorno_de_id",
+    )
     .eq("conta_id", contaId)
     .order("created_at", { ascending: false })
     .limit(200);
 
   if (error) throw new Error(error.message);
 
-  return data;
+  const estornadasIds = new Set(
+    (data ?? []).map((m) => m.estorno_de_id).filter((id): id is string => id !== null),
+  );
+
+  return (data ?? []).map((m) => ({ ...m, estornada: estornadasIds.has(m.id) }));
+}
+
+export async function estornarMovimentacaoFinanceira(
+  movimentacaoId: string,
+  values: EstornoFormValues,
+) {
+  await requireRole(["admin", "gerente"]);
+  const parsed = estornoSchema.parse(values);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("estornar_movimentacao_financeira", {
+    p_movimentacao_id: movimentacaoId,
+    p_motivo: parsed.motivo,
+  });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/financeiro");
+  revalidatePath("/caixa");
+  revalidatePath("/dashboard");
 }

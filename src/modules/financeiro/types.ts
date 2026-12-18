@@ -94,6 +94,7 @@ export type OperadoraCartao = {
   nome: string;
   ativo: boolean;
   tipo: "cartao" | "boleto";
+  baixa_automatica: boolean;
   operadora_modalidades: OperadoraModalidade[];
 };
 
@@ -113,6 +114,7 @@ export type RecebivelCartao = {
   valor_liquido: number;
   taxa_antecipacao_percentual: number | null;
   parcelas: number;
+  numero_parcela: number;
   data_venda: string;
   data_prevista_recebimento: string;
   data_recebimento: string | null;
@@ -131,6 +133,14 @@ export type MovimentoExtratoConta = {
   valor: number;
   descricao: string;
   created_at: string;
+  venda_id: string | null;
+  movimentacao_caixa_id: string | null;
+  conta_pagar_id: string | null;
+  conta_receber_id: string | null;
+  recebivel_cartao_id: string | null;
+  transferencia_grupo_id: string | null;
+  estorno_de_id: string | null;
+  estornada: boolean;
 };
 
 export type MovimentacaoCaixaDetalhe = {
@@ -158,6 +168,7 @@ export type ContaPagar = {
   status: ContaPagarStatus;
   pago_em: string | null;
   compra_id: string | null;
+  conta_financeira_id: string | null;
   compras: { status: "rascunho" | "recebida" | "cancelada" } | null;
   fornecedores: { nome: string } | null;
 };
@@ -171,6 +182,7 @@ export type ContaReceber = {
   vencimento: string;
   status: ContaReceberStatus;
   recebido_em: string | null;
+  conta_financeira_id: string | null;
   customers: { full_name: string } | null;
 };
 
@@ -237,4 +249,15 @@ export type LancamentoFinanceiro = {
   data: string;
   valor: number;
   statusLabel: string;
+  entidadeId: string;
+  statusRaw: string;
+  descricaoRaw: string;
+  categoria: string | null;
+  fornecedorId: string | null;
+  clienteId: string | null;
+  compraId: string | null;
+  compraStatus: "rascunho" | "recebida" | "cancelada" | null;
+  valorRecebido: number | null;
+  taxaAntecipacaoPercentual: number | null;
+  contaFinanceiraId: string | null;
 };

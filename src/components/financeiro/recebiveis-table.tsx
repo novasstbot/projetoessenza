@@ -1,6 +1,8 @@
 import { Badge } from "@/components/ui/badge";
 import { BaixarRecebivelDialog } from "@/components/financeiro/baixar-recebivel-dialog";
-import { RecebivelMotivoDialog } from "@/components/financeiro/recebivel-motivo-dialog";
+import { EditarRecebivelDialog } from "@/components/financeiro/editar-recebivel-dialog";
+import { AnteciparRecebivelDialog } from "@/components/financeiro/antecipar-recebivel-dialog";
+import { EstornarBaixaRecebivelDialog } from "@/components/financeiro/estornar-baixa-recebivel-dialog";
 import { recebivelSituacaoLabels } from "@/modules/financeiro/types";
 import type { ContaFinanceira, RecebivelCartao } from "@/modules/financeiro/types";
 
@@ -55,7 +57,9 @@ export function RecebiveisTable({
                   <td className="px-4 py-2.5 font-medium text-foreground">
                     {r.operadoras_cartao?.nome ?? "—"}
                   </td>
-                  <td className="px-4 py-2.5 text-muted-foreground">{r.parcelas}x</td>
+                  <td className="px-4 py-2.5 text-muted-foreground">
+                    {r.parcelas > 1 ? `Parcela ${r.numero_parcela}/${r.parcelas}` : "À vista"}
+                  </td>
                   <td className="px-4 py-2.5 text-muted-foreground">{formatDataHora(r.data_venda)}</td>
                   <td className="px-4 py-2.5 text-muted-foreground">
                     {formatDate(r.data_prevista_recebimento)}
@@ -91,17 +95,23 @@ export function RecebiveisTable({
                             valorPendente={valorPendente}
                             contasFinanceiras={contasFinanceiras}
                           />
-                          <RecebivelMotivoDialog recebivelId={r.id} acao="divergente" />
+                          <EditarRecebivelDialog
+                            recebivelId={r.id}
+                            dataPrevistaRecebimento={r.data_prevista_recebimento}
+                            valorLiquido={r.valor_liquido}
+                          />
                         </>
                       )}
                       {r.situacao === "pendente" && r.taxa_antecipacao_percentual != null && (
-                        <RecebivelMotivoDialog
+                        <AnteciparRecebivelDialog
                           recebivelId={r.id}
-                          acao="antecipar"
                           valorAntecipado={
                             r.valor_liquido * (1 - r.taxa_antecipacao_percentual / 100)
                           }
                         />
+                      )}
+                      {(r.situacao === "recebido" || r.situacao === "recebido_parcial") && (
+                        <EstornarBaixaRecebivelDialog recebivelId={r.id} />
                       )}
                     </div>
                   </td>

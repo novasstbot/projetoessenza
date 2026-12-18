@@ -7,6 +7,7 @@ import { PackageCheck, Ban } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DetalhesCompraDialog } from "@/components/compras/detalhes-compra-dialog";
+import { ExcluirCompraDialog } from "@/components/compras/excluir-compra-dialog";
 import { receberCompra, cancelarCompra } from "@/server/actions/compras/compras";
 import type { Compra } from "@/modules/compras/types";
 
@@ -30,7 +31,15 @@ const statusVariant: Record<Compra["status"], "outline" | "secondary" | "destruc
   cancelada: "destructive",
 };
 
-export function ComprasTable({ compras, canManage }: { compras: Compra[]; canManage: boolean }) {
+export function ComprasTable({
+  compras,
+  canManage,
+  canExcluir,
+}: {
+  compras: Compra[];
+  canManage: boolean;
+  canExcluir: boolean;
+}) {
   const router = useRouter();
   const [loadingId, setLoadingId] = useState<string | null>(null);
 
@@ -128,6 +137,7 @@ export function ComprasTable({ compras, canManage }: { compras: Compra[]; canMan
                           </>
                         )}
                         <DetalhesCompraDialog compraId={compra.id} />
+                        {canExcluir && <ExcluirCompraDialog compraId={compra.id} />}
                       </div>
                     </td>
                   )}

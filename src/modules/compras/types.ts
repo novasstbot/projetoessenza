@@ -48,3 +48,12 @@ export type ContaCompra = {
   id: string;
   nome: string;
 };
+
+export type ResumoExclusaoCompra = {
+  valorFinanceiro: number;
+  itens: {
+    produtoNome: string;
+    quantidadeRemover: number;
+    ficariaNegativo: boolean;
+  }[];
+};

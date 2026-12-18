@@ -19,9 +19,11 @@ const statusFiltroLabel: Record<CompraStatus, string> = {
 export function ComprasList({
   compras,
   canManage,
+  canExcluir,
 }: {
   compras: Compra[];
   canManage: boolean;
+  canExcluir: boolean;
 }) {
   const [range, setRange] = useState<DateRange>(null);
   const [fornecedorBusca, setFornecedorBusca] = useState("");
@@ -73,7 +75,7 @@ export function ComprasList({
           ))}
         </div>
       </div>
-      <ComprasTable compras={filtradas} canManage={canManage} />
+      <ComprasTable compras={filtradas} canManage={canManage} canExcluir={canExcluir} />
     </div>
   );
 }

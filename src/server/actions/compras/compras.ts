@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/server/auth/session";
 import { novaCompraSchema, type NovaCompraValues } from "@/modules/compras/schemas";
+import type { ResumoExclusaoCompra } from "@/modules/compras/types";
 
 // Compra, itens e lançamento financeiro (pagamento à vista na hora, ou
 // conta a pagar pendente pro caso a prazo) acontecem numa transação só
@@ -82,4 +83,36 @@ export async function cancelarCompra(compraId: string) {
 
   revalidatePath("/compras");
   revalidatePath("/financeiro");
+}
+
+// Vínculos que a UI mostra antes de confirmar a exclusão definitiva — valor
+// financeiro que será removido e, por produto, quanto do estoque recebido
+// por essa compra ainda será retirado (e se isso zeraria em vez de negativar).
+export async function getResumoExclusaoCompra(compraId: string): Promise<ResumoExclusaoCompra> {
+  await requireRole(["admin", "gerente"]);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("resumo_exclusao_compra", { p_compra_id: compraId });
+
+  if (error) throw new Error(error.message);
+
+  return data as ResumoExclusaoCompra;
+}
+
+// Exclusão definitiva (diferente de cancelar): remove compra, itens e
+// lançamento financeiro. Reverte o estoque ainda disponível vindo dessa
+// compra, sem nunca deixar o saldo negativo (zera em vez de negativar).
+export async function excluirCompra(compraId: string) {
+  await requireRole(["admin", "gerente"]);
+
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("excluir_compra", { p_compra_id: compraId });
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/compras");
+  revalidatePath("/financeiro");
+  revalidatePath("/estoque");
+  revalidatePath("/produtos");
+  revalidatePath("/dashboard");
 }

@@ -11,6 +11,7 @@ export default async function ComprasPage() {
   const [supabase, profile] = await Promise.all([createClient(), getProfile()]);
   const canManage =
     profile?.role === "admin" || profile?.role === "gerente" || profile?.role === "estoquista";
+  const canExcluir = profile?.role === "admin" || profile?.role === "gerente";
 
   const [
     { data: compras },
@@ -80,7 +81,11 @@ export default async function ComprasPage() {
           )
         }
       />
-      <ComprasList compras={(compras as unknown as Compra[]) ?? []} canManage={canManage} />
+      <ComprasList
+        compras={(compras as unknown as Compra[]) ?? []}
+        canManage={canManage}
+        canExcluir={canExcluir}
+      />
     </div>
   );
 }

@@ -22,12 +22,13 @@ function formatCurrency(value: number) {
   return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value);
 }
 
-function isSameDay(a: Date, b: Date) {
-  return (
-    a.getFullYear() === b.getFullYear() &&
-    a.getMonth() === b.getMonth() &&
-    a.getDate() === b.getDate()
-  );
+// O servidor (Vercel) roda em UTC — usar getFullYear/getMonth/getDate direto
+// no Date faria uma venda feita entre ~21h e 23h59 (horário de Brasília)
+// virar o dia 3h antes do que deveria. "YYYY-MM-DD" em America/Sao_Paulo
+// garante que "hoje"/"mês" sigam o fuso real da loja, não o do servidor.
+function dataBrasil(valor: string | Date) {
+  const data = typeof valor === "string" ? new Date(valor) : valor;
+  return data.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 }
 
 type VendaComItens = {
@@ -46,11 +47,17 @@ type VendaComItens = {
 export default async function DashboardPage() {
   const supabase = await createClient();
   const now = new Date();
+  const hojeBr = dataBrasil(now);
+  const mesAtualBr = hojeBr.slice(0, 7);
+
   const trintaCincoDiasAtras = new Date(now);
   trintaCincoDiasAtras.setDate(now.getDate() - 35);
 
-  const daquiSeteDias = new Date(now);
-  daquiSeteDias.setDate(now.getDate() + 7);
+  // Ancorado ao meio-dia UTC do dia de hoje (em BR) pra deslocar por dias
+  // inteiros sem risco de virar de fuso no meio da conta.
+  const hojeAncora = new Date(hojeBr + "T12:00:00Z");
+  const daquiSeteDias = new Date(hojeAncora);
+  daquiSeteDias.setUTCDate(hojeAncora.getUTCDate() + 7);
 
   const [
     { count: emailsSentCount },
@@ -105,11 +112,8 @@ export default async function DashboardPage() {
 
   const vendas = (vendasRecentes as unknown as VendaComItens[]) ?? [];
 
-  const vendasHoje = vendas.filter((v) => isSameDay(new Date(v.created_at), now));
-  const vendasMes = vendas.filter((v) => {
-    const d = new Date(v.created_at);
-    return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-  });
+  const vendasHoje = vendas.filter((v) => dataBrasil(v.created_at) === hojeBr);
+  const vendasMes = vendas.filter((v) => dataBrasil(v.created_at).slice(0, 7) === mesAtualBr);
 
   const faturamentoHoje = vendasHoje.reduce((sum, v) => sum + v.total, 0);
   const faturamentoMes = vendasMes.reduce((sum, v) => sum + v.total, 0);
@@ -134,12 +138,13 @@ export default async function DashboardPage() {
     .slice(0, 5);
 
   const salesChartData = Array.from({ length: 7 }).map((_, i) => {
-    const day = new Date(now);
-    day.setDate(now.getDate() - (6 - i));
+    const dia = new Date(hojeAncora);
+    dia.setUTCDate(hojeAncora.getUTCDate() - (6 - i));
+    const diaBr = dataBrasil(dia);
     const total = vendas
-      .filter((v) => isSameDay(new Date(v.created_at), day))
+      .filter((v) => dataBrasil(v.created_at) === diaBr)
       .reduce((sum, v) => sum + v.total, 0);
-    return { day: weekdayLabels[day.getDay()], total };
+    return { day: weekdayLabels[dia.getUTCDay()], total };
   });
 
   const estoquePorProduto = new Map(

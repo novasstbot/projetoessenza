@@ -117,17 +117,38 @@ function RankingCards({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {linhas.map((linha) => {
+      {linhas.map((linha, i) => {
         const imagem = imagemPorNome.get(linha.label);
+        const precoMedio = linha.quantidade > 0 ? linha.valor / linha.quantidade : 0;
         return (
           <Card key={linha.chave}>
-            <CardContent className="flex flex-col items-center gap-2 p-4 text-center">
-              <div className="flex size-24 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
+            <CardContent className="space-y-3 p-4">
+              <div className="flex aspect-square items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
                 {imagem && <img src={imagem} alt="" className="size-full object-contain" />}
               </div>
-              <p className="font-medium text-foreground">{linha.label}</p>
-              <p className="text-sm text-muted-foreground">{linha.quantidade} vendidos</p>
-              <p className="text-lg font-semibold text-foreground">{formatCurrency(linha.valor)}</p>
+
+              <div className="space-y-2">
+                <p className="font-semibold text-foreground">{linha.label}</p>
+
+                <div className="flex items-center justify-between">
+                  <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                    {linha.quantidade} vendido{linha.quantidade === 1 ? "" : "s"}
+                  </span>
+                  <span className="text-xs text-muted-foreground">{i + 1}º lugar</span>
+                </div>
+
+                <div>
+                  <p className="text-2xl font-bold text-foreground">{formatCurrency(linha.valor)}</p>
+                  <p className="text-xs text-muted-foreground">Faturamento no período</p>
+                </div>
+
+                <hr className="border-border" />
+
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-muted-foreground">Preço médio por venda</span>
+                  <span className="font-semibold text-foreground">{formatCurrency(precoMedio)}</span>
+                </div>
+              </div>
             </CardContent>
           </Card>
         );

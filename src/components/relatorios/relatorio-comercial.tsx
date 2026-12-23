@@ -216,8 +216,14 @@ export function RelatorioComercial({
     }
     const lista = Array.from(porProduto.values());
     const porQuantidadeDesc = [...lista].sort((a, b) => b.quantidade - a.quantidade);
+    let posicaoAtual = 0;
+    let quantidadeAnterior: number | null = null;
     porQuantidadeDesc.forEach((item, indice) => {
-      item.posicao = indice + 1;
+      if (item.quantidade !== quantidadeAnterior) {
+        posicaoAtual = indice + 1;
+        quantidadeAnterior = item.quantidade;
+      }
+      item.posicao = posicaoAtual;
     });
     lista.sort((a, b) => (ordemVendidos === "desc" ? b.quantidade - a.quantidade : a.quantidade - b.quantidade));
     const margem = new Map(

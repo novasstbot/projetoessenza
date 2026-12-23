@@ -179,6 +179,10 @@ export function RelatorioComercial({
     () => new Map(produtos.map((p) => [p.nome, p.imagem_thumb ?? null])),
     [produtos],
   );
+  const imagemMedioPorNome = useMemo(
+    () => new Map(produtos.map((p) => [p.nome, p.imagem_medium ?? p.imagem_thumb ?? null])),
+    [produtos],
+  );
   const vendasConcluidas = useMemo(() => vendas.filter((v) => v.status === "concluida"), [vendas]);
 
   // --- Mais e menos vendidos (produto) ---
@@ -425,7 +429,7 @@ export function RelatorioComercial({
             <RankingCards
               linhas={ranqueamentoProdutos}
               vazio="Nenhuma venda nesse período."
-              imagemPorNome={imagemPorNome}
+              imagemPorNome={imagemMedioPorNome}
             />
           )}
         </div>

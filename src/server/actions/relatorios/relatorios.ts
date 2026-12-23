@@ -2,7 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { unwrapRelacao } from "@/lib/supabase/relations";
-import { resolverThumb } from "@/lib/produtos/imagem";
+import { resolverThumb, resolverMedium } from "@/lib/produtos/imagem";
 import { requireRole } from "@/server/auth/session";
 import { buildTotaisPorCaixa } from "@/lib/caixa/totais";
 
@@ -75,7 +75,7 @@ export async function getEstoqueAtualDetalhado() {
       supabase
         .from("produto_variantes")
         .select(
-          "id, nome, codigo_interno, estoque_minimo, validade, custo, preco_venda, variante_imagens(id, path_thumb, principal, ordem), produtos!inner(nome, ativo, produto_imagens(id, path_thumb, principal, ordem), categorias(imagem_thumb))",
+          "id, nome, codigo_interno, estoque_minimo, validade, custo, preco_venda, variante_imagens(id, path_thumb, path_medium, principal, ordem), produtos!inner(nome, ativo, produto_imagens(id, path_thumb, path_medium, principal, ordem), categorias(imagem_thumb, imagem_medium))",
         )
         .eq("ativo", true)
         .eq("produtos.ativo", true)
@@ -136,6 +136,11 @@ export async function getEstoqueAtualDetalhado() {
       quantidade_atual: quantidadePorVariante.get(v.id) ?? 0,
       tem_movimentacao: quantidadePorVariante.has(v.id),
       imagem_thumb: resolverThumb(
+        { variante_imagens: v.variante_imagens },
+        { produto_imagens: produtoDaVariante?.produto_imagens ?? [] },
+        unwrapRelacao(produtoDaVariante?.categorias),
+      ),
+      imagem_medium: resolverMedium(
         { variante_imagens: v.variante_imagens },
         { produto_imagens: produtoDaVariante?.produto_imagens ?? [] },
         unwrapRelacao(produtoDaVariante?.categorias),

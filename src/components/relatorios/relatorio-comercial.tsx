@@ -30,7 +30,7 @@ function dentroDoRange(dataIso: string, range: DateRange) {
 
 export type Relatorio = "vendidos" | "clientes" | "cliente-por-produto" | "produto-por-cliente" | "margem";
 
-type Ranking = { chave: string; label: string; quantidade: number; valor: number };
+type Ranking = { chave: string; label: string; quantidade: number; valor: number; posicao: number };
 
 function RankingTable({
   linhas,
@@ -117,7 +117,7 @@ function RankingCards({
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {linhas.map((linha, i) => {
+      {linhas.map((linha) => {
         const imagem = imagemPorNome.get(linha.label);
         const precoMedio = linha.quantidade > 0 ? linha.valor / linha.quantidade : 0;
         return (
@@ -134,7 +134,7 @@ function RankingCards({
                   <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
                     {linha.quantidade} vendido{linha.quantidade === 1 ? "" : "s"}
                   </span>
-                  <span className="text-xs text-muted-foreground">{i + 1}º lugar</span>
+                  <span className="text-xs text-muted-foreground">{linha.posicao}º lugar</span>
                 </div>
 
                 <div>
@@ -204,7 +204,7 @@ export function RelatorioComercial({
       if (!dentroDoRange(venda.created_at, rangeVendidos)) continue;
       for (const item of venda.itens_venda) {
         const nome = item.produto_variantes?.nome ?? "Produto removido";
-        const atual = porProduto.get(nome) ?? { chave: nome, label: nome, quantidade: 0, valor: 0 };
+        const atual = porProduto.get(nome) ?? { chave: nome, label: nome, quantidade: 0, valor: 0, posicao: 0 };
         atual.quantidade += item.quantidade;
         atual.valor += item.subtotal;
         porProduto.set(nome, atual);
@@ -215,6 +215,10 @@ export function RelatorioComercial({
       }
     }
     const lista = Array.from(porProduto.values());
+    const porQuantidadeDesc = [...lista].sort((a, b) => b.quantidade - a.quantidade);
+    porQuantidadeDesc.forEach((item, indice) => {
+      item.posicao = indice + 1;
+    });
     lista.sort((a, b) => (ordemVendidos === "desc" ? b.quantidade - a.quantidade : a.quantidade - b.quantidade));
     const margem = new Map(
       lista.map((l) => [
@@ -268,6 +272,7 @@ export function RelatorioComercial({
         label: venda.customers.full_name,
         quantidade: 0,
         valor: 0,
+        posicao: 0,
       };
       atual.quantidade += venda.itens_venda.reduce((sum, i) => sum + i.quantidade, 0);
       atual.valor += venda.total;
@@ -301,6 +306,7 @@ export function RelatorioComercial({
           label: venda.customers.full_name,
           quantidade: 0,
           valor: 0,
+          posicao: 0,
         };
         atual.quantidade += item.quantidade;
         atual.valor += item.subtotal;
@@ -326,7 +332,7 @@ export function RelatorioComercial({
       if (venda.customers?.id !== clienteEscolhido) continue;
       for (const item of venda.itens_venda) {
         const nome = item.produto_variantes?.nome ?? "Produto removido";
-        const atual = porProduto.get(nome) ?? { chave: nome, label: nome, quantidade: 0, valor: 0 };
+        const atual = porProduto.get(nome) ?? { chave: nome, label: nome, quantidade: 0, valor: 0, posicao: 0 };
         atual.quantidade += item.quantidade;
         atual.valor += item.subtotal;
         porProduto.set(nome, atual);

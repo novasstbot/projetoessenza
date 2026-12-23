@@ -138,7 +138,7 @@ function RankingCards({
                 </div>
 
                 <div>
-                  <p className="text-2xl font-bold text-foreground">{formatCurrency(linha.valor)}</p>
+                  <p className="text-lg font-bold text-foreground">{formatCurrency(linha.valor)}</p>
                   <p className="text-xs text-muted-foreground">Faturamento no período</p>
                 </div>
 

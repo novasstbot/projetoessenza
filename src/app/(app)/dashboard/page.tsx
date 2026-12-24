@@ -1,9 +1,11 @@
 import Link from "next/link";
+import type { LucideIcon } from "lucide-react";
 import {
   DollarSign,
   ShoppingCart,
   Receipt,
   TrendingUp,
+  Trophy,
   AlertTriangle,
   PackageX,
   Mail,
@@ -12,9 +14,26 @@ import {
 import { PageHeader } from "@/components/layout/page-header";
 import { KpiCard } from "@/components/dashboard/kpi-card";
 import { SalesChart } from "@/components/dashboard/sales-chart";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { createClient } from "@/lib/supabase/server";
+import { resolverThumb } from "@/lib/produtos/imagem";
+import { unwrapRelacao } from "@/lib/supabase/relations";
+
+function IconeCartao({ icon: Icon }: { icon: LucideIcon }) {
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gold/15 text-gold">
+      <Icon className="size-4" />
+    </span>
+  );
+}
+
+function ImagemProduto({ src }: { src: string | null | undefined }) {
+  return (
+    <div className="flex size-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted">
+      {src && <img src={src} alt="" className="size-full object-contain" />}
+    </div>
+  );
+}
 
 const weekdayLabels = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
@@ -80,7 +99,9 @@ export default async function DashboardPage() {
       .order("created_at", { ascending: false }),
     supabase
       .from("produto_variantes")
-      .select("id, nome, estoque_minimo, produtos!inner(ativo)")
+      .select(
+        "id, nome, estoque_minimo, variante_imagens(path_thumb, principal, ordem), produtos!inner(ativo, produto_imagens(path_thumb, principal, ordem), categorias(imagem_thumb))",
+      )
       .eq("ativo", true)
       .eq("produtos.ativo", true),
     supabase.from("estoque_atual").select("variante_id, quantidade_atual"),
@@ -133,9 +154,10 @@ export default async function DashboardPage() {
     atual.quantidade += item.quantidade;
     vendasPorProduto.set(item.variante_id, atual);
   }
-  const topProdutos = [...vendasPorProduto.values()]
-    .sort((a, b) => b.quantidade - a.quantidade)
-    .slice(0, 5);
+  const topProdutosSemImagem = [...vendasPorProduto.entries()]
+    .sort((a, b) => b[1].quantidade - a[1].quantidade)
+    .slice(0, 5)
+    .map(([varianteId, dados]) => ({ varianteId, ...dados }));
 
   const salesChartData = Array.from({ length: 7 }).map((_, i) => {
     const dia = new Date(hojeAncora);
@@ -150,12 +172,30 @@ export default async function DashboardPage() {
   const estoquePorProduto = new Map(
     (estoqueAtual ?? []).map((item) => [item.variante_id, item.quantidade_atual]),
   );
+  const imagemPorVarianteId = new Map(
+    (produtosAtivos ?? []).map((p) => {
+      const produto = unwrapRelacao(p.produtos);
+      return [
+        p.id,
+        resolverThumb(
+          { variante_imagens: p.variante_imagens },
+          { produto_imagens: produto?.produto_imagens ?? [] },
+          unwrapRelacao(produto?.categorias),
+        ),
+      ];
+    }),
+  );
   const produtosComEstoque = (produtosAtivos ?? []).map((p) => ({
     id: p.id,
     nome: p.nome,
     estoque_minimo: p.estoque_minimo,
     quantidade_atual: estoquePorProduto.get(p.id) ?? 0,
     tem_movimentacao: estoquePorProduto.has(p.id),
+    imagem_thumb: imagemPorVarianteId.get(p.id) ?? null,
+  }));
+  const topProdutos = topProdutosSemImagem.map((p) => ({
+    ...p,
+    imagem_thumb: imagemPorVarianteId.get(p.varianteId) ?? null,
   }));
   const MAX_ITENS_CARD = 3;
 
@@ -163,11 +203,9 @@ export default async function DashboardPage() {
     (p) => p.tem_movimentacao && p.quantidade_atual < p.estoque_minimo,
   );
   const abaixoDoMinimo = abaixoDoMinimoTotal.slice(0, MAX_ITENS_CARD);
-  const abaixoDoMinimoExtra = abaixoDoMinimoTotal.length - abaixoDoMinimo.length;
 
   const semMovimentacaoTotal = produtosComEstoque.filter((p) => !p.tem_movimentacao);
   const semMovimentacao = semMovimentacaoTotal.slice(0, MAX_ITENS_CARD);
-  const semMovimentacaoExtra = semMovimentacaoTotal.length - semMovimentacao.length;
 
   const contasVencendoTotal = (contasPagarCount ?? 0) + (contasReceberCount ?? 0);
   const contasVencendo = [
@@ -176,7 +214,6 @@ export default async function DashboardPage() {
   ]
     .sort((a, b) => a.vencimento.localeCompare(b.vencimento))
     .slice(0, MAX_ITENS_CARD);
-  const contasVencendoExtra = contasVencendoTotal - contasVencendo.length;
 
   function formatDataBr(value: string) {
     return new Date(value + "T00:00:00").toLocaleDateString("pt-BR");
@@ -204,7 +241,10 @@ export default async function DashboardPage() {
       <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader>
-            <CardTitle className="text-base">Vendas dos últimos 7 dias</CardTitle>
+            <CardTitle className="flex items-center gap-2 text-base">
+              <IconeCartao icon={TrendingUp} />
+              Vendas dos últimos 7 dias
+            </CardTitle>
           </CardHeader>
           <CardContent>
             <SalesChart data={salesChartData} />
@@ -214,21 +254,28 @@ export default async function DashboardPage() {
         <Link href="/relatorios?categoria=comercial&relatorio=vendidos&periodo=mes&visualizacao=cards">
           <Card className="h-full transition-colors hover:border-gold/60">
             <CardHeader>
-              <CardTitle className="text-base">Produtos mais vendidos (mês)</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <IconeCartao icon={Trophy} />
+                Produtos mais vendidos (mês)
+              </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <CardContent>
               {topProdutos.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nenhuma venda registrada no mês.</p>
               ) : (
-                topProdutos.map((produto) => (
-                  <div key={produto.nome} className="flex items-center justify-between text-sm">
-                    <span className="text-foreground">{produto.nome}</span>
-                    <span className="font-medium text-muted-foreground">
-                      {produto.quantidade} un.
-                    </span>
-                  </div>
-                ))
+                <div className="divide-y divide-border">
+                  {topProdutos.map((produto) => (
+                    <div key={produto.varianteId} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+                      <ImagemProduto src={produto.imagem_thumb} />
+                      <span className="flex-1 text-sm text-foreground">{produto.nome}</span>
+                      <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-gold">
+                        {produto.quantidade} un.
+                      </span>
+                    </div>
+                  ))}
+                </div>
               )}
+              <p className="mt-3 text-sm font-medium text-gold">Ver todos os produtos →</p>
             </CardContent>
           </Card>
         </Link>
@@ -238,30 +285,48 @@ export default async function DashboardPage() {
         <Link href="/estoque" className="lg:col-span-1">
           <Card className="h-full transition-colors hover:border-gold/60">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-base">
-                <AlertTriangle className="size-4 text-gold" />
-                Abaixo do estoque mínimo
+              <CardTitle className="flex items-center justify-between gap-2 text-base">
+                <span className="flex items-center gap-2">
+                  <IconeCartao icon={AlertTriangle} />
+                  Abaixo do estoque mínimo
+                </span>
+                {abaixoDoMinimoTotal.length > 0 && (
+                  <span className="shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-gold">
+                    {abaixoDoMinimoTotal.length} {abaixoDoMinimoTotal.length === 1 ? "item" : "itens"}
+                  </span>
+                )}
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent>
               {abaixoDoMinimo.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nenhum produto abaixo do mínimo.</p>
               ) : (
-                <>
+                <div className="divide-y divide-border">
                   {abaixoDoMinimo.map((item) => (
-                    <div key={item.id} className="text-sm">
-                      <p className="text-foreground">{item.nome}</p>
-                      <p className="text-xs text-muted-foreground">
-                        {item.quantidade_atual} em estoque (mínimo {item.estoque_minimo})
-                      </p>
+                    <div key={item.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+                      <ImagemProduto src={item.imagem_thumb} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-foreground">{item.nome}</p>
+                        <p className="text-xs text-muted-foreground">
+                          Estoque:{" "}
+                          <span
+                            className={
+                              item.quantidade_atual <= 0 ? "font-medium text-destructive" : "font-medium"
+                            }
+                          >
+                            {item.quantidade_atual}
+                          </span>{" "}
+                          | Mínimo: {item.estoque_minimo}
+                        </p>
+                      </div>
                     </div>
                   ))}
-                  {abaixoDoMinimoExtra > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Mais ({abaixoDoMinimoExtra} {abaixoDoMinimoExtra === 1 ? "item" : "itens"})
-                    </p>
-                  )}
-                </>
+                </div>
+              )}
+              {abaixoDoMinimoTotal.length > 0 && (
+                <p className="mt-3 text-sm font-medium text-gold">
+                  Ver todos os {abaixoDoMinimoTotal.length} itens →
+                </p>
               )}
             </CardContent>
           </Card>
@@ -271,28 +336,32 @@ export default async function DashboardPage() {
           <Card className="h-full transition-colors hover:border-gold/60">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <PackageX className="size-4 text-gold" />
+                <IconeCartao icon={PackageX} />
                 Sem movimentação
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent>
               {semMovimentacao.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
                   Todos os produtos já tiveram movimentação.
                 </p>
               ) : (
-                <>
+                <div className="divide-y divide-border">
                   {semMovimentacao.map((item) => (
-                    <p key={item.id} className="text-sm text-foreground">
-                      {item.nome}
-                    </p>
+                    <div key={item.id} className="flex items-center gap-3 py-2 first:pt-0 last:pb-0">
+                      <ImagemProduto src={item.imagem_thumb} />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm text-foreground">{item.nome}</p>
+                        <p className="text-xs text-muted-foreground">Nunca movimentado</p>
+                      </div>
+                    </div>
                   ))}
-                  {semMovimentacaoExtra > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Mais ({semMovimentacaoExtra} {semMovimentacaoExtra === 1 ? "item" : "itens"})
-                    </p>
-                  )}
-                </>
+                </div>
+              )}
+              {semMovimentacaoTotal.length > 0 && (
+                <p className="mt-3 text-sm font-medium text-gold">
+                  Ver todos os {semMovimentacaoTotal.length} itens →
+                </p>
               )}
             </CardContent>
           </Card>
@@ -302,34 +371,40 @@ export default async function DashboardPage() {
           <Card className="h-full transition-colors hover:border-gold/60">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <CalendarClock className="size-4 text-gold" />
+                <IconeCartao icon={CalendarClock} />
                 Contas próximas do vencimento
               </CardTitle>
             </CardHeader>
-            <CardContent className="space-y-2">
+            <CardContent>
               {contasVencendo.length === 0 ? (
                 <p className="text-sm text-muted-foreground">Nada vencendo nos próximos 7 dias.</p>
               ) : (
-                <>
+                <div className="divide-y divide-border">
                   {contasVencendo.map((conta) => (
-                    <div key={`${conta.tipo}-${conta.id}`} className="text-sm">
-                      <div className="flex items-center justify-between">
-                        <p className="text-foreground">{conta.descricao}</p>
-                        <Badge variant={conta.tipo === "pagar" ? "outline" : "secondary"}>
-                          {conta.tipo === "pagar" ? "A pagar" : "A receber"}
-                        </Badge>
+                    <div key={`${conta.tipo}-${conta.id}`} className="py-2 first:pt-0 last:pb-0">
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="min-w-0 truncate text-sm text-foreground">{conta.descricao}</p>
+                        <span
+                          className={
+                            conta.tipo === "pagar"
+                              ? "shrink-0 rounded-full bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive"
+                              : "shrink-0 rounded-full bg-gold/15 px-2 py-0.5 text-xs font-medium text-gold"
+                          }
+                        >
+                          {formatCurrency(conta.valor)}
+                        </span>
                       </div>
                       <p className="text-xs text-muted-foreground">
-                        Vence em {formatDataBr(conta.vencimento)} — {formatCurrency(conta.valor)}
+                        Vence em {formatDataBr(conta.vencimento)}
                       </p>
                     </div>
                   ))}
-                  {contasVencendoExtra > 0 && (
-                    <p className="text-xs text-muted-foreground">
-                      Mais ({contasVencendoExtra} {contasVencendoExtra === 1 ? "item" : "itens"})
-                    </p>
-                  )}
-                </>
+                </div>
+              )}
+              {contasVencendoTotal > 0 && (
+                <p className="mt-3 text-sm font-medium text-gold">
+                  Ver todas as {contasVencendoTotal} contas →
+                </p>
               )}
             </CardContent>
           </Card>
@@ -339,13 +414,16 @@ export default async function DashboardPage() {
           <Card className="h-full transition-colors hover:border-gold/60">
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <Mail className="size-4 text-gold" />
+                <IconeCartao icon={Mail} />
                 Marketing por e-mail
               </CardTitle>
             </CardHeader>
-            <CardContent>
-              <p className="text-2xl font-semibold text-foreground">{emailsSentCount ?? 0}</p>
+            <CardContent className="flex flex-col items-center gap-3 py-2 text-center">
+              <p className="text-3xl font-semibold text-foreground">{emailsSentCount ?? 0}</p>
               <p className="text-xs text-muted-foreground">e-mails registrados até agora</p>
+              <span className="mt-1 rounded-lg bg-gold px-4 py-2 text-sm font-medium text-plum">
+                Cadastrar contatos
+              </span>
             </CardContent>
           </Card>
         </Link>
